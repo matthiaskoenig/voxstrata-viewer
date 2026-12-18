@@ -135,11 +135,16 @@ The release workflow, `.github/workflows/release.yml`, runs on the tag:
    `node scripts/release/pack.mjs <page dir> <version> <out dir>` as
    `voxstrata-lobule-v<version>.tar.gz` with its `.sha256`: every entry under `voxstrata/`, the
    viewer's `LICENSE`, and `voxstrata/versions.json`, `{ "voxstrata-viewer": <version>,
-   "voxstrata": <the pinned @voxstrata/wasm> }`. The archive is deterministic (entries sorted, times
-   and owners 0); `pack.mjs` refuses a version other than `package.json`'s, an installed
-   `@voxstrata/wasm` other than the pinned one, and a page without one of the files another project
-   asks for by name (`PAGE_FILES`). The job lists the archive's first 40 entries and its
-   `versions.json`;
+   "voxstrata": <the pinned @voxstrata/wasm> }`. Its `index.html` is a page of its own, which looks
+   as the site's lobule page: what the site's page loads from above its folder comes along
+   (`SITE_FILES`: `../page.js` and `../page.css` as `page.js` and `page.css`, the viewer's icons of
+   `../../assets/brand/voxstrata-viewer` with those its web manifest names in `brand/`), the
+   archive's `index.html` links those, and its link "about this demo" is the address of the page on
+   the site. The archive is deterministic (entries sorted, times and owners 0); `pack.mjs` refuses
+   a version other than `package.json`'s, an installed `@voxstrata/wasm` other than the pinned one,
+   a page (or its site) without one of the files another project asks for by name (`PAGE_FILES`),
+   and a relative link of the archive's HTML, CSS or web manifest to a file it lacks. The job lists
+   the archive's first 40 entries and its `versions.json`;
 3. `release`: the archive and its `.sha256` on the GitHub release of the tag, a prerelease for
    `-rc.N`, with release notes GitHub generates.
 
