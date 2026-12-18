@@ -24,8 +24,10 @@
 #   (pool.mjs, kernel-worker.mjs), sbmlsim-core's compile.mjs and kernel.mjs in sbmlsim-core/,
 #   voxstrata.wasm, sbmlsim-core's compiler.wasm and mathlib.wasm, and the page's inputs of the
 #   package's live/ (the SBML of the SPT cell model; the HCC scenes, studies, SBML and
-#   compositions); and the service worker coi.js, which makes the page cross-origin isolated
-#   (docs/showcase/lobule/coi.js), and for lobule its simulation worker worker.mjs.
+#   compositions); the package's third-party notice LICENSE-THIRD-PARTY with the license texts of
+#   Mmg it names (GPL-3.0.txt, LGPL-3.0.txt), beside the modules they cover; and the service
+#   worker coi.js, which makes the page cross-origin isolated (docs/showcase/lobule/coi.js), and
+#   for lobule its simulation worker worker.mjs.
 #
 # Usage: scripts/bundle.sh <site dir> <page> [<name>=<result.zarr> ...]
 # Needs: the viewer's packages (npm ci), @voxstrata/wasm among them. The build runs in a process
@@ -97,6 +99,9 @@ case "$PAGE" in
       "$PKG/sbmlsim-core/kernel.mjs"
       "$PKG/live/spt_liver_cell.xml"
       "$PKG/live/hcc/exclusive/scene.json"
+      "$PKG/LICENSE-THIRD-PARTY"
+      "$PKG/GPL-3.0.txt"
+      "$PKG/LGPL-3.0.txt"
     )
     for file in "${files[@]}"; do
       [[ -f "$file" ]] || { echo "no $file: run npm ci" >&2; exit 2; }
@@ -139,6 +144,7 @@ if [[ "$PAGE" == lobule || "$PAGE" == hcc ]]; then
   cp "$PKG"/{voxstrata.mjs,pool.mjs,kernel-worker.mjs,voxstrata.wasm} "$OUT/"
   cp "$PKG/sbmlsim-core/compile.mjs" "$PKG/sbmlsim-core/kernel.mjs" "$OUT/sbmlsim-core/"
   cp "$PKG/sbmlsim-core/compiler.wasm" "$PKG/sbmlsim-core/mathlib.wasm" "$OUT/"
+  cp "$PKG"/{LICENSE-THIRD-PARTY,GPL-3.0.txt,LGPL-3.0.txt} "$OUT/"
 fi
 if [[ "$PAGE" == lobule ]]; then
   cp "$SHOWCASE/lobule/worker.mjs" "$PKG/live/spt_liver_cell.xml" "$OUT/"

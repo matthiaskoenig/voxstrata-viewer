@@ -1,0 +1,109 @@
+name: docs
+
+on:
+  push:
+    # feature branches are built through their pull request
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # a newer run supersedes the running one; a cancelled deployment leaves the published site as
+  # it was, the newer run deploys
+  cancel-in-progress: true
+
+jobs:
+  site:
+    # The site (docs/, zensical) with the showcase's pages: the stores which showcase.lock.json
+    # pins among the simulator's release assets, fetched and checked against their sha256 and
+    # format (scripts/showcase.mjs), each put beside its page with the viewer's build
+    # (scripts/bundle.sh), and the live pages with the browser build of the pinned
+    # @voxstrata/wasm. The site's end-to-end tests (e2e/site.spec.ts) run on those stores before
+    # anything is published. Nothing of it is committed.
+    name: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install
+        run: npm ci
+      - name: Build the documentation
+        # --strict fails on any warning, such as a link to a page that does not exist
+        run: uvx --from zensical==0.1.3 zensical build --clean --strict
+      - name: Fetch the showcase's stores
+        # into $RUNNER_TEMP/showcase/<page>/<name>/result.zarr; a download whose sha256 or a store
+        # whose format differs from its pin fails the job, naming it
+        run: node scripts/showcase.mjs "$RUNNER_TEMP/showcase"
+      - name: Bundle the showcase's pages
+        env:
+          STORES: ${{ runner.temp }}/showcase
+        run: |
+          scripts/bundle.sh site app example="$STORES/app/lobule-2d/result.zarr"
+          scripts/bundle.sh site app3d example="$STORES/app3d/lobule-3d/result.zarr"
+          scripts/bundle.sh site vessels example="$STORES/vessels/vessels-ged/result.zarr"
+          scripts/bundle.sh site voxel example="$STORES/voxel/voxel-bile-1000um/result.zarr"
+          scripts/bundle.sh site lobule
+          scripts/bundle.sh site hcc
+      - uses: ./.github/actions/apt-sources
+      - uses: ./.github/actions/playwright
+      - name: Test the pages on their stores
+        # e2e/site.spec.ts on the showcase's stores instead of the golden ones, in Chromium with
+        # WebGPU on SwiftShader as the end-to-end tests of ci.yml
+        env:
+          VOXSTRATA_VIEWER_SITE2D_STORE: ${{ runner.temp }}/showcase/app/lobule-2d/result.zarr
+          VOXSTRATA_VIEWER_SITE3D_STORE: ${{ runner.temp }}/showcase/app3d/lobule-3d/result.zarr
+          VOXSTRATA_VIEWER_SITE_VESSELS_STORE: ${{ runner.temp }}/showcase/vessels/vessels-ged/result.zarr
+          VOXSTRATA_VIEWER_SITE_VOXEL_STORE: ${{ runner.temp }}/showcase/voxel/voxel-bile-1000um/result.zarr
+        run: npx playwright test e2e/site.spec.ts --project e2e
+      - name: Upload the tests' results
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-site
+          path: test-results
+          retention-days: 7
+      - name: Size of the site
+        # GitHub Pages publishes a site of at most 1 GB
+        run: |
+          bytes="$(du -sb site | cut -f1)"
+          size="$(awk -v b="$bytes" 'BEGIN { printf "%.1f MB", b / 1e6 }')"
+          echo "the site: $size (at most 1 GB)" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$bytes" -le 1000000000 ] ||
+            { echo "::error::the site is $size ($bytes bytes), over 1 GB"; exit 1; }
+      - name: Upload the site
+        # a pull request builds and tests the site but never deploys it
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: site
+    # only the default branch publishes to https://matthiaskoenig.github.io/voxstrata-viewer/
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write # deploy to GitHub Pages
+      id-token: write # verify the deployment originates from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

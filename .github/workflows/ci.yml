@@ -1,0 +1,127 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its running run; every push to main runs (a group of its
+# own per commit), so that main saves the caches of each of its states.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# The jobs run side by side: the checks which need no browser (check), the end-to-end tests on
+# six runners (e2e) and the live pages on one (live). No job needs the simulator: what voxstrata
+# writes comes from the pinned @voxstrata/contract (its golden stores), the browser build of the
+# live pages from the pinned @voxstrata/wasm (docs/development.md, Checks).
+jobs:
+  check:
+    # eslint and prettier, the type check (vue-tsc), the unit tests in Node (the readers against
+    # the golden stores, the contract's formats and types, the release scripts), and the lint of
+    # the workflows and the shell scripts.
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Workflow lint
+        # An invalid workflow (a YAML error, an unknown key or expression) runs no job; the
+        # scripts of its steps through ShellCheck.
+        run: >-
+          uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.11.0.1
+          actionlint .github/workflows/*.yml
+      - name: Shell lint
+        run: |
+          mapfile -t scripts < <(git ls-files '*.sh')
+          uvx --from shellcheck-py==0.11.0.1 shellcheck "${scripts[@]}"
+
+  e2e:
+    # The end-to-end tests in headless Chromium with WebGPU on SwiftShader (Playwright), on six
+    # runners: each runs every sixth test (--shard with --fully-parallel, so that the long files
+    # spread over the runners too), one at a time as locally. Among them the tests of a server
+    # (e2e/serve.spec.ts, on the replay server of scripts/replay-serve.ts: no binary of voxstrata)
+    # and of a store on S3-compatible object storage (e2e/object-storage.spec.ts, on s3rver, which
+    # the test starts in its own process: no service container). The live pages run in the job
+    # live.
+    name: e2e (${{ matrix.shard }}/6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ./.github/actions/apt-sources
+      - name: Install
+        run: npm ci
+      - uses: ./.github/actions/playwright
+      - name: End-to-end tests
+        # all but the live pages: a test's title path begins with its project and its file
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: >-
+          npm run e2e -- --shard="$SHARD/6" --fully-parallel
+          --grep-invert '^e2e (hcc-|info-)?live\.spec\.ts '
+      - name: Upload the end-to-end tests' results
+        # the pictures and contexts a failed test leaves (test-results), to be looked at
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: test-results
+          retention-days: 7
+
+  live:
+    # The live pages (the lobule and HCC demos and the run information of a live run): bundled
+    # with the browser build of the pinned @voxstrata/wasm (scripts/bundle.sh, e2e/live-site.ts)
+    # and run in headless Chromium on the kernel pool and on one thread, bitwise as Node. A job of
+    # their own, as each file bundles the site once.
+    name: live
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ./.github/actions/apt-sources
+      - name: Install
+        run: npm ci
+      - uses: ./.github/actions/playwright
+      - name: Live pages
+        run: npm run e2e -- e2e/live.spec.ts e2e/hcc-live.spec.ts e2e/info-live.spec.ts
+      - name: Upload the end-to-end tests' results
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-live
+          path: test-results
+          retention-days: 7

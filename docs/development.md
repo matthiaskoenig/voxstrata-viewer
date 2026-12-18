@@ -60,6 +60,94 @@ The pages app, app3d and vessels take one `result/4` store, `example=<result.zar
 takes `result/5` stores, `example=<result.zarr>` and any further `<name>=<result.zarr>`; the live
 pages lobule and hcc take none ([Building it locally](index.md#building-it-locally)).
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`, its jobs side by
+side on Node 24:
+
+- `check`: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, then actionlint on the
+  workflows (with ShellCheck on the scripts of their steps) and ShellCheck on the repository's shell
+  scripts, pinned as below;
+- `e2e (1/6)` to `e2e (6/6)`: the end-to-end tests in headless Chromium with WebGPU on SwiftShader,
+  each runner every sixth test (`--shard` with `--fully-parallel`), all but the live pages. Among
+  them `e2e/serve.spec.ts` on the replay server (no binary of voxstrata) and
+  `e2e/object-storage.spec.ts` on s3rver, which the spec starts itself (no service container);
+- `live`: the live pages (`e2e/live.spec.ts`, `e2e/hcc-live.spec.ts`, `e2e/info-live.spec.ts`),
+  bundled with the browser build of the pinned `@voxstrata/wasm`.
+
+A failed end-to-end job uploads its `test-results/` (the pictures and contexts of the failed tests)
+as an artifact kept 7 days. The Playwright browsers come from the repository's cache under the
+version of `@playwright/test` in the lock (`.github/actions/playwright`), saved by runs on `main`
+only; npm's cache is that of `actions/setup-node`. A newer push to a pull request cancels its
+running run. The same workflow lint runs locally:
+
+```bash
+uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.11.0.1 actionlint
+uvx --from shellcheck-py==0.11.0.1 shellcheck $(git ls-files '*.sh')
+```
+
+`.github/workflows/docs.yml` builds this site on pull requests and on `main`: `zensical build
+--strict`, the showcase's stores of `showcase.lock.json` fetched and checked (`node
+scripts/showcase.mjs "$RUNNER_TEMP/showcase"`), `scripts/bundle.sh` for each page of the showcase,
+then `e2e/site.spec.ts` on those stores (`VOXSTRATA_VIEWER_SITE2D_STORE`,
+`VOXSTRATA_VIEWER_SITE3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE`,
+`VOXSTRATA_VIEWER_SITE_VOXEL_STORE`) and the site's size (at most 1 GB, the bound of GitHub Pages).
+Only a push to `main` deploys it to GitHub Pages (the source "GitHub Actions" of the repository's
+Pages settings), after all of that passed.
+
+CI does not run the timing gates (`npm run e2e:perf`, the project `perf`): they need the machine's
+GPU and, for the largest of them, stores which no release carries (`VOXSTRATA_PERF_LOBULES7`,
+`e2e/perf-store.ts`). They run locally, on a machine with a GPU, before a change of the renderer is
+merged; a gate whose store is not named is skipped, saying so.
+
+## Releases
+
+The viewer has one version, `version` of `package.json`, which `package-lock.json` holds too. A
+release is the tag `vX.Y.Z` of that version, a prerelease `vX.Y.Z-rc.N`. The viewer releases on its
+own schedule; its pins of `@voxstrata/contract` and `@voxstrata/wasm` say which simulator it reads.
+
+- `node scripts/release/versions.mjs check <tag>` exits 0 if the tag is `v` plus the version of
+  `package.json` and of both places of the lock (`version` and `packages[""].version`), otherwise
+  1, naming each which disagrees; `versions.mjs version` prints the version, `versions.mjs valid
+  <version>` says whether it is `X.Y.Z` or `X.Y.Z-rc.N`.
+- `scripts/release/cut.sh <version>` cuts a release locally, on a clean `main` equal to
+  `origin/main` (it refuses anything else with exit 2, changing nothing): the version
+  (`npm version <version> --no-git-tag-version`, which writes `package.json` and the lock and
+  installs nothing), the commit `release: v<version>` and the annotated tag `v<version>`. It never
+  pushes; it prints `git push origin main v<version>`, and pushing the tag starts the release
+  workflow. A failure after its checks, a Ctrl-C or a SIGTERM resets `main` to where it was and
+  deletes the tag (exit 1, 130 or 143).
+
+The release workflow, `.github/workflows/release.yml`, runs on the tag:
+
+1. `version`: `versions.mjs check` of the tag;
+2. `bundle`: the live lobule demo, `scripts/bundle.sh <site> lobule` (the page, the viewer's build,
+   the browser build of the pinned `@voxstrata/wasm` with its third-party notice and Mmg's license
+   texts), packed by `node scripts/release/pack.mjs <page dir> <version> <out dir>` as
+   `voxstrata-lobule-v<version>.tar.gz` with its `.sha256`: every entry under `voxstrata/`, the
+   viewer's `LICENSE`, and `voxstrata/versions.json`, `{ "voxstrata-viewer": <version>,
+   "voxstrata": <the pinned @voxstrata/wasm> }`. The archive is deterministic (entries sorted, times
+   and owners 0); `pack.mjs` refuses a version other than `package.json`'s, an installed
+   `@voxstrata/wasm` other than the pinned one, and a page without one of the files another project
+   asks for by name (`PAGE_FILES`). The job lists the archive's first 40 entries and its
+   `versions.json`;
+3. `release`: the archive and its `.sha256` on the GitHub release of the tag, a prerelease for
+   `-rc.N`, with release notes GitHub generates.
+
+Nothing goes to npm: `@voxstrata/viewer` is private. A run by hand (Actions, release, "Run
+workflow" on `main`) is a dry run of `package.json`'s version: `version` and `bundle` run, the
+release is skipped.
+
+## Dependabot
+
+`.github/dependabot.yml` keeps the dependencies current. `@voxstrata/contract` and
+`@voxstrata/wasm` are looked at every day, in one pull request of the group `voxstrata`;
+Dependabot offers a prerelease to a pin which is one, so the pins follow the simulator's `-rc.N`.
+Such a pull request is merged when it is green: its CI runs the readers against the new golden
+stores and the live pages on the new browser build. Every other npm dependency is looked at once a
+week, in one pull request, and so are the actions of the workflows (the third-party ones pinned by
+commit SHA with their version in a comment, which Dependabot updates together).
+
 ## The viewer
 
 The viewer is a package with the tooling of sbmlsim-web (Vue 3.5,

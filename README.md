@@ -1,5 +1,10 @@
 # voxstrata-viewer
 
+[![ci](https://github.com/matthiaskoenig/voxstrata-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/matthiaskoenig/voxstrata-viewer/actions/workflows/ci.yml)
+[![docs](https://github.com/matthiaskoenig/voxstrata-viewer/actions/workflows/docs.yml/badge.svg)](https://matthiaskoenig.github.io/voxstrata-viewer/)
+[![release](https://img.shields.io/github/v/release/matthiaskoenig/voxstrata-viewer?include_prereleases&sort=semver&filter=v*&label=release)](https://github.com/matthiaskoenig/voxstrata-viewer/releases)
+[![license](https://img.shields.io/github/license/matthiaskoenig/voxstrata-viewer)](LICENSE)
+
 The viewer of [voxstrata](https://github.com/matthiaskoenig/voxstrata)'s results in the browser. It
 shows the fields and cell values of a simulation over time with WebGPU: on the mesh of a `result/4`
 store of the finite elements, on the voxels of a `result/5` store of the voxel engine, on the slide
@@ -25,7 +30,7 @@ npm ci
 npx vite      # the viewer on http://localhost:5173/, ?result=<url> opens a store
 ```
 
-The checks, the end-to-end tests and the site are described in
+The checks, the end-to-end tests, the site, CI and releases are described in
 [Development](https://matthiaskoenig.github.io/voxstrata-viewer/development/):
 
 ```bash

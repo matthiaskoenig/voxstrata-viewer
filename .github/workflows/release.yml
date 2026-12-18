@@ -1,0 +1,130 @@
+name: release
+
+# A release of the viewer on its tag vX.Y.Z (a prerelease vX.Y.Z-rc.N), which
+# scripts/release/cut.sh makes and the maintainer pushes (docs/development.md, Releases):
+#
+# - version: the tag is v plus the version of package.json and of its lock
+#   (scripts/release/versions.mjs check, as cut.sh checks it);
+# - bundle: the live lobule demo (scripts/bundle.sh <site> lobule: the page, the viewer's build,
+#   the browser build of the pinned @voxstrata/wasm with its notices), packed as
+#   voxstrata-lobule-v<version>.tar.gz (scripts/release/pack.mjs), which unpacks into voxstrata/
+#   with a versions.json naming the viewer's version and the pinned @voxstrata/wasm, beside its
+#   .sha256;
+# - release: both on the GitHub release of the tag (a prerelease for an -rc.N), with release notes
+#   GitHub generates from the changes since the last release.
+#
+# Nothing goes to npm: the viewer's package is private. Other projects (tui-lobule) take the
+# bundle from the release, checked against its .sha256.
+#
+# A run by hand (workflow_dispatch) is a dry run of package.json's version: the jobs version and
+# bundle run as on a tag, with v plus that version as the tag, and the job release, which only
+# the run of a pushed tag reaches, is skipped.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per tag, never cancelled: a release half put up is worse than a late one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      # the version of the run: the tag's without its v, or in a dry run package.json's
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: The tag against the version
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$EVENT" != push ]]; then
+            TAG="v$(node scripts/release/versions.mjs version)"
+            echo "::notice::a dry run of $TAG: no release"
+          fi
+          node scripts/release/versions.mjs check "$TAG"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  bundle:
+    name: bundle
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install
+        run: npm ci
+      - name: Bundle the lobule demo
+        run: scripts/bundle.sh "$RUNNER_TEMP/site" lobule
+      - name: Pack the bundle
+        # under voxstrata/, the folder another project unpacks it into with one `tar -x`
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          node scripts/release/pack.mjs "$RUNNER_TEMP/site/showcase/lobule" "$VERSION" assets
+          cd assets
+          sha256sum --check --strict ./*.sha256
+          ls -l
+          cat ./*.sha256
+      - name: Say what is in it
+        # The files another project asks for by name (pack.mjs refuses a bundle without one): a
+        # bundle which lost one is a release which installs and then draws nothing, so it is
+        # listed here where a release can be read.
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          tar -tzf "assets/voxstrata-lobule-v$VERSION.tar.gz" | sort | head -40
+          tar -xOzf "assets/voxstrata-lobule-v$VERSION.tar.gz" voxstrata/versions.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: assets
+          path: assets/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    # The bundle on the GitHub release of the tag, only in the run of a pushed tag: a dry run
+    # stops before.
+    name: release
+    needs: bundle
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the release of the tag and its assets
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: assets
+          path: assets
+      - name: Check the assets
+        run: cd assets && sha256sum --check --strict ./*.sha256
+      - name: Put them on the release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          prerelease: ${{ contains(github.ref_name, '-rc.') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            assets/voxstrata-lobule-*.tar.gz
+            assets/voxstrata-lobule-*.tar.gz.sha256

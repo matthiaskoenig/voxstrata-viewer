@@ -1,0 +1,42 @@
+# The dependencies, kept current.
+#
+# npm: the simulator's packages (@voxstrata/contract and @voxstrata/wasm, pinned exactly) every
+# day in one pull request of the group voxstrata, prereleases included: Dependabot offers a
+# prerelease to a pin which is one, so that the pins follow the simulator's -rc.N; every other
+# dependency once a week, in one pull request.
+#
+# The actions of the workflows: the third-party ones are pinned by commit SHA with their version
+# in a comment (`uses: owner/action@<sha> # vX.Y.Z`), which Dependabot updates together. One pull
+# request a week for all of them.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: '@voxstrata/*'
+    groups:
+      voxstrata:
+        patterns: ['@voxstrata/*']
+
+  - package-ecosystem: npm
+    directory: /
+    # Dependabot takes one entry per ecosystem, directory and target branch: the default branch
+    # named here makes this one a second
+    target-branch: main
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '@voxstrata/*'
+    groups:
+      dependencies:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
