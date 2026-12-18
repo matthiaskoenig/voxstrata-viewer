@@ -470,7 +470,13 @@ export function serverUpdates(
     const state = reasonEnds(newestRun(runs.values()))
     if (state) finish({ written: failedAt, state })
   }
-  /** Relists the stores and reopens on the entry's href: `written` restarts at the entry's. */
+  // the reopens started: one which a later one overtook is dropped when it answers
+  let reopens = 0
+  /**
+   * Relists the stores and reopens on the entry's href: `written` restarts at the entry's. A reopen
+   * which answers after a later one started (the first held past a connection's idle bound) is
+   * dropped.
+   */
   const newGeneration = async (): Promise<void> => {
     const listing = await getJson('/api/stores')
     if (listing.type !== 'stores') throw new Error('/api/stores: not a listing')
@@ -485,9 +491,10 @@ export function serverUpdates(
       return
     }
     const href = `${server.base}/${entry.href}`
+    const mine = ++reopens
     const next = await reopen(href)
-    if (channel.isClosed()) {
-      // the viewer is gone: a store opened for it is closed
+    if (channel.isClosed() || mine !== reopens) {
+      // the viewer is gone, or a later reopen holds the store: a store opened for none is closed
       if (next.kind === 'voxel') next.close()
       return
     }
@@ -554,6 +561,8 @@ export function serverUpdates(
       try {
         if (await gone()) {
           await newGeneration()
+          // the server answered and the store reopened: a read that succeeded
+          pollsFailed = 0
           return
         }
       } catch (error) {
@@ -615,7 +624,9 @@ export function serverUpdates(
         throw new Error(`events: ${String(response.status)}`)
       }
       catchUp = true
-      if (again) await verify()
+      // the listing and the reopen of a reconnect within the connection's idle bound: one which
+      // hangs ends the connection as a silent stream does, and the loop goes on
+      if (again) await untilAborted(verify(), conn.signal)
       return await readEvents(response.body, {
         beforeRead: () => {
           clearTimeout(idle)
@@ -670,6 +681,30 @@ export function serverUpdates(
   }
   void run()
   return channel
+}
+
+/**
+ * `work`, or a rejection once `signal` aborts: the caller goes on, and what `work` does after it is
+ * no longer awaited.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = (): void => {
+      reject(new Error('the connection went idle'))
+    }
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', abort)
+        resolve(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', abort)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      },
+    )
+  })
 }
 
 /** The origin of `base` (`http://127.0.0.1:8787`); `base` itself where it is no URL. */

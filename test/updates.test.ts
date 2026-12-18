@@ -202,6 +202,56 @@ describe('server updates', () => {
     ])
   })
 
+  test('a_read_which_finds_a_new_generation_counts_as_one_that_succeeded', async () => {
+    // the stream refused; the first read between two connections fails (the server not reached),
+    // the second finds the store made again and reopens it, the reopened store's first read fails:
+    // that is the first failure since a read that succeeded, not the second in a row
+    const s = await server()
+    s.refuse(502)
+    const { source, state } = fake(1, 5, s.url())
+    source.refresh = () => {
+      if (++state.refreshes === 2) s.remake('cccccccccccc', 2, false)
+      return Promise.reject(new TypeError('Failed to fetch'))
+    }
+    const next = fake(2, 5, `${s.base}/g/cccccccccccc/stores/lobule/result.zarr`)
+    next.source.refresh = () =>
+      ++next.state.refreshes === 1
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve()
+    const told: string[] = []
+    track(
+      serverUpdates(refOf(s), source, plain, {
+        delays: FAST,
+        reopen: () => Promise.resolve(next.source),
+        onError: (e) => told.push((e as Error).message),
+      }),
+    )
+    await until(() => next.state.refreshes >= 3)
+    expect(state.refreshes).toBe(2)
+    expect(told).toEqual([])
+  })
+
+  test('a_reopen_which_hangs_after_a_reconnect_does_not_hold_the_updates', async () => {
+    // the store is made again while the stream is down: the reconnect's listing finds the new
+    // generation, whose first reopen never answers; the connection's idle bound ends it, and the
+    // next reconnect reopens the store
+    const s = await server()
+    const { source, state } = fake(1)
+    const next = fake(2)
+    let reopens = 0
+    const reopen = () =>
+      ++reopens === 1 ? new Promise<ResultSource>(() => undefined) : Promise.resolve(next.source)
+    const got = collect(
+      track(serverUpdates(refOf(s), source, plain, { delays: FAST, idleMs: 50, reopen })),
+    )
+    await until(() => state.refreshes === 1 && s.streams() === 1)
+    s.remake('cccccccccccc', 2, false)
+    s.drop()
+    await until(() => got.length === 1)
+    expect(reopens).toBe(2)
+    expect(got).toEqual([{ written: 2, state: 'running' }])
+  })
+
   test('a_refused_token_between_the_connections_is_told_at_once_and_ends_the_updates', async () => {
     const s = await server()
     s.refuse(502)
