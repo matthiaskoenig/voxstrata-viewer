@@ -9,7 +9,7 @@ name: release
 #   the browser build of the pinned @voxstrata/wasm with its notices), packed as
 #   voxstrata-lobule-v<version>.tar.gz (scripts/release/pack.mjs), which unpacks into voxstrata/
 #   with a versions.json naming the viewer's version and the pinned @voxstrata/wasm, beside its
-#   .sha256;
+#   .sha256; its index.html is a page of its own, with the styles and icons it loads from the site;
 # - release: both on the GitHub release of the tag (a prerelease for an -rc.N), with release notes
 #   GitHub generates from the changes since the last release.
 #

@@ -5,12 +5,21 @@
 // into voxstrata/ with a versions.json naming the viewer's version and the pinned @voxstrata/wasm.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PAGE_FILES, packLobule } from '../scripts/release/pack.mjs'
+import { PAGE_FILES, SITE_FILES, packLobule } from '../scripts/release/pack.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -147,14 +156,49 @@ describe('scripts/release/cut.sh', () => {
 })
 
 describe('scripts/release/pack.mjs', () => {
-  /** A page folder as scripts/bundle.sh leaves it, but for `without`: each file a line. */
+  /** The files of the site whose text the fixture copies: the page and what it links by text. */
+  const REAL: Record<string, string> = {
+    'index.html': 'docs/showcase/lobule/index.html',
+    'page.js': 'docs/showcase/page.js',
+    'page.css': 'docs/showcase/page.css',
+    'brand/site.webmanifest': 'docs/assets/brand/voxstrata-viewer/site.webmanifest',
+  }
+
+  /**
+   * A page folder in its site as scripts/bundle.sh leaves them, afresh, but for `without` (paths
+   * in the archive): the page, its styles and its web manifest as in docs/, every other file a
+   * line.
+   */
   function page(...without: string[]): string {
-    const folder = join(dir, 'site', 'showcase', 'lobule')
+    const site = join(dir, 'site')
+    rmSync(site, { recursive: true, force: true })
+    const folder = join(site, 'showcase', 'lobule')
     for (const file of PAGE_FILES.filter((file) => !without.includes(file))) {
-      mkdirSync(dirname(join(folder, file)), { recursive: true })
-      writeFileSync(join(folder, file), `${file}\n`)
+      const path = join(folder, SITE_FILES[file] ?? file)
+      mkdirSync(dirname(path), { recursive: true })
+      const real = REAL[file]
+      if (real === undefined) writeFileSync(path, `${file}\n`)
+      else copyFileSync(join(ROOT, real), path)
     }
     return folder
+  }
+
+  /** The archive of `folder` unpacked: the path of its voxstrata/. */
+  async function unpacked(folder: string): Promise<string> {
+    const out = join(dir, 'out')
+    const packed = await packLobule({ page: folder, version: PACKAGE.version, out })
+    const into = join(dir, 'unpacked')
+    mkdirSync(into)
+    expect(run(out, 'tar', '-xzf', packed.archive, '-C', into).status).toBe(0)
+    return join(into, 'voxstrata')
+  }
+
+  /** The values of the attributes href and src of `html`, but in its comments. */
+  function links(html: string): string[] {
+    const markup = html.replace(/<!--[\s\S]*?-->/g, '')
+    return [...markup.matchAll(/\s(?:href|src)\s*=\s*(["'])(.*?)\1/gi)].map(
+      (match) => match[2] ?? '',
+    )
   }
 
   it('the_bundle_lists_its_versions', async () => {
@@ -211,5 +255,65 @@ describe('scripts/release/pack.mjs', () => {
         out: join(dir, 'out'),
       }),
     ).rejects.toThrow('lacks voxstrata.wasm, LICENSE-voxstrata: run scripts/bundle.sh')
+    await expect(
+      packLobule({
+        page: page('page.css', 'brand/favicon.svg'),
+        version: PACKAGE.version,
+        out: join(dir, 'out'),
+      }),
+    ).rejects.toThrow(
+      'lacks ../page.css, ../../assets/brand/voxstrata-viewer/favicon.svg: run scripts/bundle.sh',
+    )
+  })
+
+  it('the_archived_page_links_only_files_it_holds', async () => {
+    const folder = await unpacked(page())
+    const html = readFileSync(join(folder, 'index.html'), 'utf8')
+    const found = links(html)
+    // what the site's page loads from above its folder comes along, the rest links the site
+    expect(found).toEqual(
+      expect.arrayContaining([
+        'page.js',
+        'page.css',
+        'brand/favicon.ico',
+        'brand/favicon.svg',
+        'brand/apple-touch-icon.png',
+        'brand/site.webmanifest',
+        'viewer/voxstrata-viewer.js',
+        'https://matthiaskoenig.github.io/voxstrata-viewer/showcase/lobule-demo/',
+      ]),
+    )
+    const relativeLinks = found.filter((link) => !/^[a-z][a-z0-9+.-]*:/i.test(link))
+    expect(relativeLinks.length).toBeGreaterThan(0)
+    // the icons of the web manifest, beside it
+    const manifest = JSON.parse(
+      readFileSync(join(folder, 'brand', 'site.webmanifest'), 'utf8'),
+    ) as {
+      icons: { src: string }[]
+    }
+    const named = [...relativeLinks, ...manifest.icons.map((icon) => `brand/${icon.src}`)]
+    for (const link of named) {
+      const path = resolve(folder, link)
+      expect(relative(folder, path).startsWith('..'), link).toBe(false)
+      expect(existsSync(path) && statSync(path).isFile(), link).toBe(true)
+    }
+    // page.css and page.js load nothing by a relative path
+    expect(readFileSync(join(folder, 'page.css'), 'utf8')).not.toMatch(/url\(|@import/)
+    // the copies are the site's files
+    for (const [file, real] of Object.entries(REAL).filter(([file]) => file !== 'index.html')) {
+      expect(readFileSync(join(folder, file), 'utf8'), file).toBe(
+        readFileSync(join(ROOT, real), 'utf8'),
+      )
+    }
+  })
+
+  it('the_bundle_refuses_a_page_which_links_a_file_it_lacks', async () => {
+    const folder = page()
+    const index = join(folder, 'index.html')
+    const html = readFileSync(index, 'utf8')
+    writeFileSync(index, html.replace('</head>', '<script src="extra.js"></script>\n</head>'))
+    await expect(
+      packLobule({ page: folder, version: PACKAGE.version, out: join(dir, 'out') }),
+    ).rejects.toThrow("the archive's page links files it lacks: index.html: extra.js")
   })
 })
