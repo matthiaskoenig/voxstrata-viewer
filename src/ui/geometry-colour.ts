@@ -3,14 +3,12 @@
 // not finite, or not positive on a log scale, has no place on the map: its edge or terminal keeps
 // the colour of its tree (a terminal without a tree, a neutral grey).
 import type { ColormapName } from '../gpu/colormap'
+import { NEUTRAL } from '../gpu3d/points'
 import type { Quantity, Vessels } from '../source/types'
-import { packed, pieceColours, treeMask, treeShown } from '../../voxel/gpu/vessel-pass'
+import { pieceColours, treeMask, treeShown } from '../../voxel/gpu/vessel-pass'
 import type { Parsed } from './view3d'
 
 export type Colouring = { by: 'tree' } | { by: 'quantity'; key: string }
-
-/** The colour of what has neither a tree nor a value on the map. */
-const NEUTRAL = packed(0xe6, 0xe6, 0xe6)
 
 /**
  * The colouring of `colour=`: `tree`, or a quantity by its key or its name; absent is `tree`, and
