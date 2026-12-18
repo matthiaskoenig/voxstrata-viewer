@@ -2,8 +2,8 @@
 // (scripts/replay-serve.ts, started here with the golden stores `fem-2d-lobule` and
 // `voxel-lobule`, held until a test lets them write): the list follows the server's events, a store
 // of it opens and draws each output time soon after it is written, a run started from the viewer
-// streams, one stopped says so, and an address that is no server says that once. The same on
-// `voxstrata serve` itself is e2e/serve-real.spec.ts.
+// streams, one stopped says so, and an address that is no server says that once. `voxstrata serve`
+// itself the simulator tests against the same schemas.
 import { expect, test, type Page } from '@playwright/test'
 import { startReplay, type Replay } from '../scripts/replay-serve'
 import { serve } from '../scripts/serve'

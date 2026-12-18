@@ -29,11 +29,15 @@ taskset -c 0-9 nice -n 10 npm test
 taskset -c 0-9 nice -n 10 npm run e2e
 ```
 
-The tests that run the simulator's native binary look for it and for the simulator's studies in
-the directory above this repository (`target/release/voxstrata` and `testdata/`), so they run where
-this repository is checked out inside a checkout of the simulator; `e2e/serve-real.spec.ts` also
-takes the binary from `VOXSTRATA_BIN` or `$CARGO_TARGET_DIR/release/voxstrata`. Elsewhere they are
-skipped.
+No test needs the simulator, its native binary or a checkout of it. What voxstrata writes the
+tests take from the pinned `@voxstrata/contract`: its golden stores (`golden/<case>/result.zarr`,
+found by `goldenDir` of `test/golden.ts`), its types and its schemas. `test/contract.test.ts` opens
+every case of its manifest with the reader of its format and holds the formats the viewer reads
+(`FORMATS_READ` of `src/source/open.ts`) to the contract's; `test/contract-types.test.ts` holds the
+viewer's types of the run's record and of a voxel store's root to the contract's (checked by tsc,
+as a test). The end-to-end tests' global setup (`e2e/global-setup.ts`) copies two golden stores
+for the specs that open a run of voxstrata. A live run in a server is tested against the replay
+server (`scripts/replay-serve.ts`), which serves the golden stores as `voxstrata serve` would.
 
 ## The site
 
@@ -99,11 +103,9 @@ The tests serve their stores from a static HTTP server of Node's `http` (`script
 that the source reads them as the viewer does. `scripts/fixture-result.ts` writes a small
 synthetic store with zarrita, following the contract: the mesh and times are read back bitwise,
 one output time of one field is exactly one request, and a store with 2 of 4 times written
-refuses the later ones until a refresh finds them. `zarr_source_matches_voxstrata_run` runs the
-default lobule with the SPT model for 3 outputs (the simulator's `target/release/voxstrata`, with
-the native dependencies' `env.sh` sourced) and compares every array of the source bitwise with the
-store read by zarrita from the file system; it is skipped without that binary, which a checkout of
-this repository does not have.
+refuses the later ones until a refresh finds them. `zarr_source_matches_the_golden_store` compares
+every array of the source on the golden store `fem-2d-lobule` (the default lobule with the SPT
+model, 3 outputs) bitwise with the store read by zarrita from the file system.
 
 The end-to-end tests (`e2e/`, Playwright) drive the renderer on a page of the Vite dev server
 (`e2e/harness/render.html`) in headless Chromium with WebGPU on SwiftShader, Chromium's CPU
@@ -121,7 +123,7 @@ page it serves at its start (`optimizeDeps.entries` of `vite.config.ts`). The te
 the pixels of screenshots with the colormap: a linear field at device-pixel ratios 1 and 2 and
 with a range narrower than its values, flat cell values, edges and tags (also across a change of
 store), a lost device (restored, or not), `destroy()`, a change of the device-pixel ratio, and a
-store of `voxstrata run` (skipped without the binary). The perfusion's tests (`e2e/flow2d.spec.ts`,
+store of `voxstrata run` (the golden `fem-2d-lobule`). The perfusion's tests (`e2e/flow2d.spec.ts`,
 on `e2e/harness/flow2d.html`) hold the pressure lines and flow arrows of the 2D view
 (`src/gpu/flow2d-overlay.ts`, their geometry by `flow2d.ts` on a worker, `flow2d.worker.ts`) to the
 CPU's geometry: a linear pressure drawn as straight lines evenly spaced where its levels are, a

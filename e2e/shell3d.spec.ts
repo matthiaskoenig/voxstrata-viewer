@@ -44,7 +44,7 @@ import type { Mesh } from '../src/source/types'
 import { openZarrResult } from '../src/source/zarr'
 import { FIRST_FRAMES_TIMEOUT } from './first-load'
 import { REST_FRAME_TIMEOUT } from './rest-frame'
-import { LOBULE3D_RUN_ENV, LOBULE3D_TIMES } from './global-setup'
+import { LOBULE3D_RUN_ENV, LOBULE3D_TIMES, runOf } from './global-setup'
 
 const CANVAS = '.mesh-view canvas'
 const BOX_N = 8
@@ -633,8 +633,6 @@ test.describe('a 2D result in the 3D-capable viewer', () => {
 })
 
 test.describe('the shell on the tiny 3D lobule of voxstrata run', () => {
-  const run = process.env[LOBULE3D_RUN_ENV]
-  test.skip(run === undefined, 'needs target/release/voxstrata (scripts/check.sh)')
   let lobule: Served | undefined
   let mesh: Mesh
   let bounds: Box3
@@ -642,8 +640,7 @@ test.describe('the shell on the tiny 3D lobule of voxstrata run', () => {
   let field: (t: number) => Promise<Float64Array>
 
   test.beforeAll(async () => {
-    if (run === undefined) return
-    lobule = await serve(run)
+    lobule = await serve(runOf(LOBULE3D_RUN_ENV))
     url = `${lobule.url}result.zarr`
     const source = await openZarrResult(url)
     mesh = source.mesh

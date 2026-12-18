@@ -29,7 +29,7 @@ function devServerPort(value: string | undefined): number {
 
 export default defineConfig({
   testDir: 'e2e',
-  // the store of voxstrata run, once for all workers (where the native binary exists)
+  // the stores of voxstrata run (the contract's golden stores), once for all workers
   globalSetup: './e2e/global-setup.ts',
   outputDir: 'test-results',
   workers: 1,

@@ -11,16 +11,8 @@ const SCANNED = ['src', 'voxel', 'test', 'e2e', 'scripts', 'bench']
 const EXTENSIONS = ['.ts', '.vue', '.mjs']
 
 /**
- * The files which still reach into a checkout of the simulator, each for a program of voxstrata:
- * the global setup runs the native `voxstrata` where it is built, and e2e/serve-real.spec.ts runs
- * `voxstrata serve` on a study of the checkout. Each goes once what it runs is the viewer's own or
- * a test of the simulator's canary.
- */
-const ALLOWED = new Set(['e2e/global-setup.ts', 'e2e/serve-real.spec.ts'])
-
-/**
- * The checkout's root as the global setup computes it from its own path: a path joined to it
- * reaches out of the viewer although no literal of the file does.
+ * The checkout's root, as a file computed it from its own path before the viewer was a repository
+ * of its own: a path joined to it reaches out of the viewer although no literal of the file does.
  */
 const CHECKOUT = /\bREPO\b/
 
@@ -62,7 +54,6 @@ test('no_code_reaches_outside_the_viewer', () => {
   ]
     // this file names REPO to find it
     .filter((file) => file !== fileURLToPath(import.meta.url))
-    .filter((file) => !ALLOWED.has(relative(VIEWER, file)))
   const found = files.flatMap(offenders)
   expect(found, `reaching out of the viewer:\n${found.join('\n')}`).toEqual([])
 })

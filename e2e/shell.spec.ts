@@ -23,7 +23,7 @@ import { sample } from '../src/ui/panel'
 import { round3 } from '../src/ui/range'
 import { serve, type Served } from '../scripts/serve'
 import { firstFrames } from './first-load'
-import { LOBULE_RUN_ENV, LOBULE_TIMES } from './global-setup'
+import { LOBULE_RUN_ENV, LOBULE_TIMES, runOf } from './global-setup'
 
 const MESH = fixtureGrid()
 const V = MESH.vertices.length / 2
@@ -2114,14 +2114,10 @@ for (const size of SIZES) {
 }
 
 test.describe('the shell on a store of voxstrata run', () => {
-  const run = process.env[LOBULE_RUN_ENV]
-  test.skip(run === undefined, 'needs target/release/voxstrata (scripts/check.sh)')
-
   let lobule: Served | undefined
   let store: string
   test.beforeAll(async () => {
-    if (run === undefined) return
-    lobule = await serve(run)
+    lobule = await serve(runOf(LOBULE_RUN_ENV))
     store = `${lobule.url}result.zarr`
   })
   test.afterAll(async () => {

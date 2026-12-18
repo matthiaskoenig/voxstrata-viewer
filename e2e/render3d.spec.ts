@@ -20,7 +20,7 @@ import { gridFor, TARGET_MARGIN, VOLUME_BUDGET, VOLUME_EXTINCTION } from '../src
 import { box3, type Axis, type SlicePlane } from '../src/slice/plane'
 import { planeAxes, sliceTets } from '../src/slice/slice'
 import { openZarrResult } from '../src/source/zarr'
-import { LOBULE3D_RUN_ENV } from './global-setup'
+import { LOBULE3D_RUN_ENV, runOf } from './global-setup'
 import { REST_FRAME_TIMEOUT } from './rest-frame'
 
 /** The page background of the harness (render3d.html), which no colormap entry has. */
@@ -1120,11 +1120,9 @@ test.describe('the 3D renderer: edges, walls and picking', () => {
   })
 
   test.describe('on the tiny 3D lobule of voxstrata run', () => {
-    const run = process.env[LOBULE3D_RUN_ENV]
-    test.skip(run === undefined, 'needs target/release/voxstrata (scripts/check.sh)')
     let lobule: Served | undefined
     test.beforeAll(async () => {
-      if (run !== undefined) lobule = await serve(run)
+      lobule = await serve(runOf(LOBULE3D_RUN_ENV))
     })
     test.afterAll(async () => {
       await lobule?.close()

@@ -16,7 +16,7 @@ import { box3 } from '../src/slice/plane'
 import { planeAxes, sliceTets, type Slice } from '../src/slice/slice'
 import type { Mesh } from '../src/source/types'
 import { openZarrResult } from '../src/source/zarr'
-import { LOBULE3D_RUN_ENV } from './global-setup'
+import { LOBULE3D_RUN_ENV, runOf } from './global-setup'
 import type { SliceRead } from './harness/slice'
 
 const L = BOX3D_SIDE
@@ -416,12 +416,8 @@ test('a_plane_overtaken_is_drawable_before_the_next_slice', async ({ page }) => 
 })
 
 test.describe('on the tiny 3D lobule of voxstrata run', () => {
-  const run = process.env[LOBULE3D_RUN_ENV]
-  test.skip(run === undefined, 'needs target/release/voxstrata (scripts/check.sh)')
-
   test('gpu_slice_equals_cpu_slice_on_a_meshed_lobule', async ({ page }) => {
-    if (run === undefined) return
-    const server = await serve(run)
+    const server = await serve(runOf(LOBULE3D_RUN_ENV))
     try {
       const mesh = (await openZarrResult(`${server.url}result.zarr`)).mesh
       await load(page, undefined, mesh)

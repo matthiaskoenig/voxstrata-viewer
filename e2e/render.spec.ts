@@ -23,7 +23,7 @@ import { EDGE_STYLE, SLICE_EDGE_STYLE, tagColour } from '../src/gpu/style'
 import { toPicture, type Axis } from '../src/slice/plane'
 import { sliceTets } from '../src/slice/slice'
 import { serve, type Served } from '../scripts/serve'
-import { LOBULE_RUN_ENV, LOBULE_TIMES } from './global-setup'
+import { LOBULE_RUN_ENV, LOBULE_TIMES, runOf } from './global-setup'
 import type { Range } from './harness/render'
 
 /** The page background of the harness (render.html), which no colormap entry has. */
@@ -474,14 +474,11 @@ test.describe('at device-pixel ratio 1', () => {
 })
 
 test.describe('a store of voxstrata run', () => {
-  const run = process.env[LOBULE_RUN_ENV]
-  test.skip(run === undefined, 'needs target/release/voxstrata (scripts/check.sh)')
   test.use({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 2 })
 
   test('renders_a_voxstrata_run', async ({ page }, testInfo) => {
     // the store of the global setup: the default lobule with the SPT model, 10 min
-    if (run === undefined) return
-    const lobule = await serve(run)
+    const lobule = await serve(runOf(LOBULE_RUN_ENV))
     const store = `${lobule.url}result.zarr`
     const last = LOBULE_TIMES.length - 1
 

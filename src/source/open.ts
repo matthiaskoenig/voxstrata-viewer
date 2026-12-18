@@ -10,6 +10,14 @@ import { openZarrResult } from './zarr'
 
 export { PRE_VOXSTRATA_REFUSED }
 
+/**
+ * The formats of the stores the viewer reads, the mesh's and the voxel engine's: the result
+ * formats of the pinned @voxstrata/contract (test/contract.test.ts).
+ */
+export const FORMATS_READ = ['result/4', 'result/5'] as const
+
+const [MESH, VOXEL] = FORMATS_READ
+
 export interface OpenResultOptions {
   /** The fetch of every request of the store (to count, authenticate or remap them). */
   fetch?: RequestFetch | typeof fetch
@@ -26,8 +34,8 @@ export async function openResult(
     version?: unknown
     voxstrata?: { contract?: unknown }
   }
-  if (version === 'result/4') return openZarrResult(location, { ...options, root })
-  if (voxstrata?.contract === 'result/5') {
+  if (version === MESH) return openZarrResult(location, { ...options, root })
+  if (voxstrata?.contract === VOXEL) {
     return openVoxelSource(location, { ...options, root })
   }
   const before = preVoxstrataContract(root.attributes)
@@ -41,5 +49,5 @@ export async function openResult(
         ? `contract ${JSON.stringify(voxstrata.contract)}`
         : 'no version'
   const rerun = version === 'result/1' ? ': rerun it with this voxstrata' : ''
-  throw new Error(`the store at ${reader.href}: ${found}, neither result/4 nor result/5${rerun}`)
+  throw new Error(`the store at ${reader.href}: ${found}, neither ${MESH} nor ${VOXEL}${rerun}`)
 }

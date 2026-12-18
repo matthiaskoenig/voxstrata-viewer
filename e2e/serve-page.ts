@@ -1,5 +1,5 @@
-// The page of a server's stores and runs (`?store=`), for e2e/serve.spec.ts and
-// e2e/serve-real.spec.ts: the list opened with a token, and its rows.
+// The page of a server's stores and runs (`?store=`), for e2e/serve.spec.ts: the list opened with
+// a token, its rows, and the values it shows over time.
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /** Opens the list of the server at `base` with `token` in the fragment, as the server prints it. */

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 /** The voxel engine's sources (`voxel/`), with a trailing separator. */
 const VOXEL_DIR = fileURLToPath(new URL('voxel/', import.meta.url))
@@ -85,6 +85,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    // a test of types only, which the type check below runs
+    exclude: [...configDefaults.exclude, 'test/contract-types.test.ts'],
     maxWorkers: 2,
     isolate: false,
     // a test's time limit catches a hang, not a slow machine: the timing gates measure speed
@@ -93,5 +95,12 @@ export default defineConfig({
     // took 5.4 to 6.9 s with ten busy loops on each of the run's CPUs, past the default 5 s.
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    // the types of the readers against the contract's (test/contract-types.test.ts), checked by
+    // tsc as a test, over that file and what it imports alone (its tsconfig)
+    typecheck: {
+      enabled: true,
+      include: ['test/contract-types.test.ts'],
+      tsconfig: 'test/tsconfig.contract-types.json',
+    },
   },
 })
