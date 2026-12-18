@@ -78,7 +78,7 @@ against the debug-checked PETSc of its CI (3.7 min on 4 CPUs of a workstation, 2
 optimized dependencies of [The native 3D
 examples](https://matthiaskoenig.github.io/voxstrata/results/2026-12-lobule-3d-examples/); at most
 20 min on the runner) and attaches its store to the release in the same archive; the site's build
-publishes it beside the page, `showcase/app3d/example/result.zarr` (about 157 MB, at most 200 MB,
+publishes it beside the page, `showcase/app3d/example/result.zarr` (about 157 MB,
 most of it the cell values; the first view loads 2.7 MB: the mesh, S and P at the time shown, and
 their range over all times from the extents). Its element is that of the 2D page with `view="3d"`,
 and its links take the slice, the view and its camera as well:
@@ -117,8 +117,9 @@ of CI, so the site does not run it: `scripts/examples/vessels_ged.sh` makes the 
 maintainer publishes it as the asset of a prerelease of voxstrata
 (`example-vessels-ged-<short sha>`, data only, its notes naming the study, the commit, the command
 and the sha256). The site's build downloads that asset, checks it against the sha256 pinned in
-the simulator's `.github/workflows/docs.yml` (a mismatch fails the build) and publishes the store beside the page,
-`showcase/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB; at most 200 MB).
+`showcase.lock.json` (a mismatch fails the build) and publishes the store beside the page,
+`showcase/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB). The whole site
+stays below the 1 GB GitHub Pages allows: `docs.yml` checks it.
 The viewer loads the mesh, SI at the time shown and its range over all times from the extents,
 with flow data for the enabled pressure lines. A new store is a new release and a new pin.
 
@@ -129,7 +130,7 @@ same pull request: at a clean checkout of the bump's commit, on 16 free cores of
 `WASI_SDK_PATH` set when wasi-sdk is not in `~/opt/wasi-sdk`: the native build's bindings use its
 libclang, see the [README](https://github.com/matthiaskoenig/voxstrata#requirements)) and prints the
 `gh release create` command of the prerelease `example-vessels-ged-<short sha>` and the
-`VESSELS_URL` and `VESSELS_SHA256` to pin in the simulator's `.github/workflows/docs.yml`; the paragraph below,
+URL and the sha256 to pin as the entry `vessels-ged` of `showcase.lock.json`; the paragraph below,
 the commands of [Building it locally](#building-it-locally) and the one of
 [Example
 studies](https://matthiaskoenig.github.io/voxstrata/examples/#gadoxetate-through-the-tissue) then
@@ -1568,13 +1569,13 @@ scripts/bundle.sh target/site app3d example=/tmp/example3d/result.zarr
 ```
 
 The page of the vessel tree example with the store of its release, checked against the sha256
-pinned in the simulator's `.github/workflows/docs.yml` (or one of your own from its
+pinned in `showcase.lock.json` (or one of your own from the simulator's
 `scripts/examples/vessels_ged.sh`):
 
 ```bash
 release=https://github.com/matthiaskoenig/voxstrata/releases/download/example-vessels-ged-624d00c
 curl -fLO "$release/vessels-ged-624d00c.result.zarr.tar"
-sha256sum vessels-ged-624d00c.result.zarr.tar  # as VESSELS_SHA256 of the workflow
+sha256sum vessels-ged-624d00c.result.zarr.tar  # as the sha256 of vessels-ged in showcase.lock.json
 mkdir -p /tmp/vessels && tar -xf vessels-ged-624d00c.result.zarr.tar -C /tmp/vessels
 scripts/bundle.sh target/site vessels example=/tmp/vessels/result.zarr
 # open http://localhost:8000/showcase/vessels/
