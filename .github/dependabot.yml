@@ -20,6 +20,11 @@ updates:
     cooldown:
       default-days: 7
       exclude: ['@voxstrata/*']
+    # a new major of TypeScript waits until typescript-eslint and vue-tsc take it as a peer:
+    # the group's pull request otherwise fails at npm ci
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       voxstrata:
         patterns: ['@voxstrata/*']

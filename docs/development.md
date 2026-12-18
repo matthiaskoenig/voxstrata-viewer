@@ -166,7 +166,9 @@ day:
   the new browser build.
 - every other npm dependency in one pull request of the group `dependencies`, a version only once
   it is 7 days old (`cooldown: default-days: 7`), so that a version withdrawn soon after its
-  publication never reaches a pull request.
+  publication never reaches a pull request. A new major of TypeScript is left out until
+  `typescript-eslint` and `vue-tsc` accept it as a peer, since `npm ci` refuses the group's pull
+  request otherwise.
 
 The actions are looked at once a week, in one pull request: those of the workflows and those of
 the composite actions in `.github/actions/*` (the third-party ones pinned by commit SHA with their
