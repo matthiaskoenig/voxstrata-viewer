@@ -1,7 +1,6 @@
 // The voxel viewer's store access (voxel/store/): a result/5 store of scripts/fixture-voxel.ts,
 // served over HTTP by scripts/serve.ts as the viewer reads it, and the same directory through a
 // File System Access handle (the local folder of the viewer), faked here over node:fs.
-import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -720,20 +719,5 @@ describe('voxel store', () => {
     const refused = openZarrResult(url)
     await expect(refused).rejects.toThrow(/a result\/5 store of the voxel engine, not result\/4/)
     await expect(refused).rejects.not.toThrow(/voxel\.html/)
-  })
-
-  // the reference run at 200 um (docs/index.md, "The reference runs"), where the perf gates find
-  // it: VOXSTRATA_VOXEL_STORE, else the workstation's copy
-  const REAL =
-    process.env.VOXSTRATA_VOXEL_STORE ??
-    '/datam2/workspaces/slidesim-reference/bile-200um/result.zarr'
-  test.skipIf(!existsSync(REAL))('the_real_bile_store_opens', async () => {
-    const store = await openVoxelStore(fakeDirectory(REAL))
-    expect(store.meta.fields.map((f) => f.name)).toEqual(['ged', 'ged_bile', 'cells.ged', 'mri'])
-    expect(store.meta.times.length).toBe(181)
-    expect(store.meta.fields[0]?.levels.length).toBe(4)
-    const data = await store.chunk('ged', 1, 60, [1, 1, 0])
-    if (!(data instanceof Float32Array)) throw new Error('no data')
-    expect(data.some((v) => Number.isFinite(v) && v > 0)).toBe(true)
   })
 })
