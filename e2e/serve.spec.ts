@@ -4,13 +4,28 @@
 // of it opens and draws each output time soon after it is written, a run started from the viewer
 // streams, one stopped says so, and an address that is no server says that once. `voxstrata serve`
 // itself the simulator tests against the same schemas.
-import { expect, test, type Page } from '@playwright/test'
+//
+// With VOXSTRATA_VIEWER_SERVE_URL (and VOXSTRATA_VIEWER_SERVE_TOKEN), the tests open that server,
+// a `voxstrata serve` of the golden stores written whole, in place of the replay server: the
+// simulator's CI (its job canary) runs them so against the server of each change. It serves at
+// least `fem-2d-lobule` and `voxel-lobule`, lets the origin of these pages read it (`--cors`) and
+// has started no run. The tests which need the controls of the replay server (a store held, its
+// output times let out one by one, a run held) skip there, saying so.
+import { expect, test } from '@playwright/test'
+import type { serve1 } from '@voxstrata/contract'
 import { startReplay, type Replay } from '../scripts/replay-serve'
 import { serve } from '../scripts/serve'
 import { goldenDir } from '../test/golden'
 import { openServer, reached, record, recorded, runRow, storeRow } from './serve-page'
 
 const TOKEN = 'a'.repeat(64)
+/** The root of a real server to test against in place of the replay server, if any. */
+const SERVE_URL = rootOf(process.env.VOXSTRATA_VIEWER_SERVE_URL)
+/** Its token. */
+const SERVE_TOKEN = process.env.VOXSTRATA_VIEWER_SERVE_TOKEN ?? ''
+/** Why a test that needs the replay server's controls skips on a real one. */
+const REPLAY_ONLY =
+  'needs the replay server (stores held, output times let out): VOXSTRATA_VIEWER_SERVE_URL names a real server'
 const STEP_MS = 1000
 /** How soon after the server writes an output time the viewer shows it, ms. */
 const SHOWN_WITHIN_MS = 1500
@@ -34,40 +49,90 @@ test.afterEach(async () => {
   replay = undefined
 })
 
-/** The page of the server's list, with the replay's token in the fragment. */
-const openList = (page: Page, base: string): Promise<void> => openServer(page, base, TOKEN)
+/** The server under test: its root, its token, the replay where it is one, and its stores. */
+interface Server {
+  base: string
+  token: string
+  replay: Replay | undefined
+  stores(): Promise<serve1.StoreEntry[]>
+}
+
+/**
+ * The real server of VOXSTRATA_VIEWER_SERVE_URL where it names one, else the replay server, started
+ * for `origin` with its stores held.
+ */
+async function server(origin: string): Promise<Server> {
+  if (SERVE_URL === undefined) {
+    const r = await start(origin)
+    return { base: r.base, token: TOKEN, replay: r, stores: () => Promise.resolve(r.stores()) }
+  }
+  if (SERVE_TOKEN === '') {
+    throw new Error('VOXSTRATA_VIEWER_SERVE_URL is set, VOXSTRATA_VIEWER_SERVE_TOKEN is not')
+  }
+  const base = SERVE_URL
+  return {
+    base,
+    token: SERVE_TOKEN,
+    replay: undefined,
+    stores: async () => {
+      const response = await fetch(`${base}/api/stores`, {
+        headers: { authorization: `Bearer ${SERVE_TOKEN}` },
+      })
+      if (!response.ok) throw new Error(`${base}/api/stores: ${String(response.status)}`)
+      return ((await response.json()) as { stores: serve1.StoreEntry[] }).stores
+    },
+  }
+}
+
+/** The root `value` names, without its trailing slash; undefined for none or an empty one. */
+function rootOf(value: string | undefined): string | undefined {
+  const root = value?.replace(/\/+$/, '')
+  return root === undefined || root === '' ? undefined : root
+}
+
+/** Skips the test where a real server stands in for the replay server. */
+function replayOnly(): void {
+  test.skip(SERVE_URL !== undefined, REPLAY_ONLY)
+}
 
 test('a_server_root_lists_its_stores', async ({ page, baseURL }) => {
-  const r = await start(baseURL ?? '')
-  await openList(page, r.base)
+  const s = await server(baseURL ?? '')
+  await openServer(page, s.base, s.token)
   // the token left the address bar
   expect(page.url()).not.toContain('token')
-  await expect(page.getByText(`Stores of voxstrata serve at ${r.base}`)).toBeVisible()
+  await expect(page.getByText(`Stores of voxstrata serve at ${s.base}`)).toBeVisible()
   const fem = storeRow(page, 'fem-2d-lobule')
   await expect(fem).toContainText('finite elements')
-  await expect(fem).toContainText('0 of 3')
-  await expect(fem.locator('.state')).toHaveText('running')
   const voxel = storeRow(page, 'voxel-lobule')
   await expect(voxel).toContainText('voxels')
-  await expect(voxel).toContainText('0 of 2')
-  // the list follows the server's events
-  r.play('voxel-lobule')
+  if (s.replay) {
+    await expect(fem).toContainText('0 of 3')
+    await expect(fem.locator('.state')).toHaveText('running')
+    await expect(voxel).toContainText('0 of 2')
+    // the list follows the server's events
+    s.replay.play('voxel-lobule')
+  } else {
+    // a real server's golden stores are written whole
+    await expect(fem).toContainText('3 of 3')
+    await expect(fem.locator('.state')).toHaveText('done')
+  }
   await expect(voxel).toContainText('2 of 2')
   await expect(voxel.locator('.state')).toHaveText('done')
   // each store links to the viewer on its href
   const href = await fem.getByRole('link', { name: 'fem-2d-lobule' }).getAttribute('href')
   const opened = new URL(href ?? '', page.url())
   expect(opened.searchParams.get('store')).toBeNull()
+  const stores = await s.stores()
   expect(opened.searchParams.get('result')).toBe(
-    `${r.base}/${r.stores().find((s) => s.path === 'fem-2d-lobule')?.href ?? ''}`,
+    `${s.base}/${stores.find((e) => e.path === 'fem-2d-lobule')?.href ?? ''}`,
   )
   await expect(page.getByText('No runs yet.')).toBeVisible()
 })
 
 test('a_server_which_wants_a_token_asks_for_it_once', async ({ page, baseURL }) => {
-  const r = await start(baseURL ?? '')
-  await page.goto(`/?store=${encodeURIComponent(`${r.base}/`)}`)
-  const field = page.getByLabel(`Token for ${r.base}`)
+  const s = await server(baseURL ?? '')
+  await page.goto(`/?store=${encodeURIComponent(`${s.base}/`)}`)
+  const field = page.getByLabel(`Token for ${s.base}`)
   await expect(field).toBeFocused()
   await expect(page.getByText(/wants a token to list its stores/)).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -75,15 +140,16 @@ test('a_server_which_wants_a_token_asks_for_it_once', async ({ page, baseURL }) 
   await field.press('Enter')
   await expect(page.getByRole('alert')).toContainText('refused that token')
   await expect(field).toBeFocused()
-  await field.fill(TOKEN)
+  await field.fill(s.token)
   await field.press('Enter')
   await expect(page.locator('[data-server-state="live"]')).toBeVisible()
   await expect(storeRow(page, 'fem-2d-lobule')).toBeVisible()
 })
 
 test('a_store_of_a_server_streams_its_output_times', async ({ page, baseURL }) => {
+  replayOnly()
   const r = await start(baseURL ?? '')
-  await openList(page, r.base)
+  await openServer(page, r.base, TOKEN)
   await storeRow(page, 'fem-2d-lobule').getByRole('link').click()
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready')
@@ -119,6 +185,7 @@ test('a_store_of_a_server_streams_its_output_times', async ({ page, baseURL }) =
 })
 
 test('a_growing_store_shows_its_first_picture_before_it_follows', async ({ page, baseURL }) => {
+  replayOnly()
   const r = await start(baseURL ?? '')
   // the chunks of the first output time come late: the next output times are written before the
   // first picture is drawn
@@ -128,7 +195,7 @@ test('a_growing_store_shows_its_first_picture_before_it_follows', async ({ page,
     await released
     await route.continue()
   })
-  await openList(page, r.base)
+  await openServer(page, r.base, TOKEN)
   await storeRow(page, 'fem-2d-lobule').getByRole('link').click()
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready')
@@ -145,8 +212,9 @@ test('a_growing_store_shows_its_first_picture_before_it_follows', async ({ page,
 })
 
 test('a_run_started_from_the_viewer_streams', async ({ page, baseURL }) => {
+  replayOnly()
   const r = await start(baseURL ?? '')
-  await openList(page, r.base)
+  await openServer(page, r.base, TOKEN)
   const opener = page.getByRole('button', { name: 'New run' })
   await opener.click()
   const dialog = page.getByRole('dialog', { name: 'New run' })
@@ -196,8 +264,9 @@ test('a_run_started_from_the_viewer_streams', async ({ page, baseURL }) => {
 })
 
 test('a_stopped_run_says_so', async ({ page, baseURL }) => {
+  replayOnly()
   const r = await start(baseURL ?? '')
-  await openList(page, r.base)
+  await openServer(page, r.base, TOKEN)
   const startOne = async (out: string) => {
     await page.getByRole('button', { name: 'New run' }).click()
     const dialog = page.getByRole('dialog', { name: 'New run' })
