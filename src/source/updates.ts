@@ -231,7 +231,8 @@ export interface ServerUpdatesOptions {
   /**
    * Told of a refresh which failed and is not one of a generation made again; of the reads between
    * two connections only the second which fails in a row, as `<origin> cannot be reached; trying
-   * again.` (a server which restarts is down for the first).
+   * again.` (a server which restarts is down for the first), and a refused token at once, which
+   * ends the updates.
    */
   onError?: (e: unknown) => void
   /**
@@ -569,12 +570,15 @@ export function serverUpdates(
     else emit(seen, 'running')
   }
   /**
-   * A read between two connections failed: a refused token is told at once, anything else from the
-   * second in a row on, as the server not reached (one which restarts is down between them).
+   * A read between two connections failed: a refused token is told at once and ends the updates, as
+   * one refused by the events does (it is not sent again at the back-off's pace); anything else is
+   * told from the second in a row on, as the server not reached (one which restarts is down between
+   * them).
    */
   const pollFailed = (error: unknown): void => {
     if (error instanceof TokenRefused) {
       options.onError?.(error)
+      channel.close()
       return
     }
     if (++pollsFailed < 2) return

@@ -202,7 +202,7 @@ describe('server updates', () => {
     ])
   })
 
-  test('a_refused_token_between_the_connections_is_told_at_once', async () => {
+  test('a_refused_token_between_the_connections_is_told_at_once_and_ends_the_updates', async () => {
     const s = await server()
     s.refuse(502)
     const { source, state } = fake(1, 5, `${s.base}/files/`)
@@ -214,7 +214,12 @@ describe('server updates', () => {
     track(serverUpdates(refOf(s), source, plain, { delays: FAST, onError: (e) => told.push(e) }))
     await until(() => told.length > 0)
     expect(told[0]).toBeInstanceOf(TokenRefused)
+    // no read and no connection after it, at the back-off's pace of many: nothing asked again
+    const requests = s.requests.length
+    await new Promise((resolve) => setTimeout(resolve, 50))
     expect(state.refreshes).toBe(1)
+    expect(told).toHaveLength(1)
+    expect(s.requests).toHaveLength(requests)
   })
 
   test('a_new_generation_reopens_the_store', async () => {
