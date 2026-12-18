@@ -51,11 +51,12 @@ export default tseslint.config(
       'e2e/global-setup.ts',
       'bench/run.ts',
       '**/*.js',
+      '**/*.mjs',
     ],
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
   },
   prettier,

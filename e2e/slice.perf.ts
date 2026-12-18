@@ -1,12 +1,11 @@
-// The timing gate of the 3D slice (local only: `npm run e2e:perf`, which scripts/check.sh runs
-// and the CI viewer job does not): a slider move on 10^6 tetrahedra (the Kuhn box of the 3D
-// fixture, n = 55: 998,250) drawn by the viewer's page within 100 ms, from the input to the frame
-// on the screen. On the machine's GPU (WebGPU on Vulkan) where Chromium finds one; else on
-// SwiftShader (`VOXSTRATA_PERF_BACKEND=swiftshader` takes it anyway), which runs the slice and
-// draws the edges of the cut on the CPU, several times beyond the gate (about 300 ms on 19 cores,
-// the edges two thirds of it): there the numbers are printed and not gated. The adapter and the
-// numbers are printed either way. The moves are measured on a GPU the other processes leave alone
-// (gpu-share.ts).
+// The timing gate of the 3D slice (local only: `npm run e2e:perf`, which CI does not run): a slider
+// move on 10^6 tetrahedra (the Kuhn box of the 3D fixture, n = 55: 998,250) drawn by the viewer's
+// page within 100 ms, from the input to the frame on the screen. On the machine's GPU (WebGPU on
+// Vulkan) where Chromium finds one; else on SwiftShader (`VOXSTRATA_PERF_BACKEND=swiftshader` takes
+// it anyway), which runs the slice and draws the edges of the cut on the CPU, several times beyond
+// the gate (about 300 ms on 19 cores, the edges two thirds of it): there the numbers are printed
+// and not gated. The adapter and the numbers are printed either way. The moves are measured on a
+// GPU the other processes leave alone (gpu-share.ts).
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

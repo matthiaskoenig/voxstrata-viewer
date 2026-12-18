@@ -1,15 +1,14 @@
-// The timing gates of the 3D view (local only: `npm run e2e:perf`, which scripts/check.sh runs and
-// the CI viewer job does not), on the machine's GPU (e2e/gpu-browser.ts; on SwiftShader the
-// numbers are printed and not gated):
+// The timing gates of the 3D view (local only: `npm run e2e:perf`, which CI does not run), on the
+// machine's GPU (e2e/gpu-browser.ts; on SwiftShader the numbers are printed and not gated):
 //
 // - turning the seven lobules (testdata/studies/lobules3d/perfusion.study.json, 451,779
 //   tetrahedra, the largest example) in the viewer's page: a frame within 16 ms, the median of 60
 //   frames of a turn by the arrow key, one per animation frame as a drag gives them, after 10
 //   which warm it up, each timed from the start of its work to the GPU having done it
 //   (`renderer3dStats().frameMs`); the intervals of the animation frames are printed beside.
-//   The store is a run of voxstrata kept outside the repository, at `VOXSTRATA_PERF_LOBULES7`
-//   (default ~/results/voxstrata/lobules7-h150-308f3c9/result.zarr): without it the gate is
-//   skipped, saying so;
+//   The store is a run of voxstrata which no release carries, the result.zarr which
+//   `VOXSTRATA_PERF_LOBULES7` names (e2e/perf-store.ts): without it the gate is skipped, saying
+//   so;
 // - a move of the clip plane on 10^6 tetrahedra (the Kuhn box of the 3D fixture, n = 55: 998,250)
 //   drawn within 100 ms, from the slider's input to the frame on the screen, as the slice's gate
 //   (slice.perf.ts);
@@ -25,20 +24,21 @@
 //   but the volume's turn.
 //
 // Each gated time is measured on a GPU the other processes leave alone (gpu-share.ts).
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { BOX3D_SIDE, fixtureBox3d } from '../scripts/fixture-result'
 import { serve, type Served } from '../scripts/serve'
 import { launchChromium } from './gpu-browser'
+import { perfStore, useStore } from './perf-store'
 import { gateMessage, QuietGpu } from './gpu-share'
 
 /** The store of the seven lobules. */
-const LOBULES7 =
-  process.env.VOXSTRATA_PERF_LOBULES7 ??
-  join(homedir(), 'results/voxstrata/lobules7-h150-308f3c9/result.zarr')
+const LOBULES7 = perfStore(
+  'VOXSTRATA_PERF_LOBULES7',
+  'the result.zarr of `voxstrata run testdata/studies/lobules3d/perfusion.study.json` of voxstrata',
+)
 /** The frames of a turn timed, after those which warm it up; the gate on their median, ms. */
 const FRAMES = 60
 const WARM = 10
@@ -306,19 +306,15 @@ async function openVolume(page: Page, base: string, n: number): Promise<void> {
 }
 
 test('turning the seven lobules < 16 ms per frame', async ({ baseURL }) => {
-  test.skip(
-    !existsSync(LOBULES7),
-    `no store of the seven lobules at ${LOBULES7} (VOXSTRATA_PERF_LOBULES7): ` +
-      'voxstrata run testdata/studies/lobules3d/perfusion.study.json',
-  )
+  const lobules7 = useStore(LOBULES7)
   test.setTimeout(300_000)
   const base = baseURL ?? ''
-  const lobules = await serve(dirname(LOBULES7))
+  const lobules = await serve(dirname(lobules7))
   const { browser, adapter, hardware } = await launchChromium(`${base}/e2e/harness/slice.html`)
   const quiet = new QuietGpu(hardware)
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    await open3d(page, base, `${lobules.url}${basename(LOBULES7)}`)
+    await open3d(page, base, `${lobules.url}${basename(lobules7)}`)
     const measured = await quiet.measure(() => turn(page))
     const turned = measured.value
     const { median, text } = summary(turned.frames)
@@ -331,7 +327,7 @@ test('turning the seven lobules < 16 ms per frame', async ({ baseURL }) => {
     // the volume mode: printed
     await page.close()
     const volume = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    await open3d(volume, base, `${lobules.url}${basename(LOBULES7)}`, '&mode=volume')
+    await open3d(volume, base, `${lobules.url}${basename(lobules7)}`, '&mode=volume')
     await expect(volume.locator('.mesh-view3d')).toHaveAttribute('data-mode', 'volume', {
       timeout: 60_000,
     })

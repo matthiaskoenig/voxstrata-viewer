@@ -154,9 +154,14 @@ documentation's palette, else the system's) and their styles from the
 folder above them, `docs/showcase/page.js` and `docs/showcase/page.css`, which the site's build
 and `bundle.sh` put there. `the 3D example opens in the 3D view` checks that the page of the 3D
 example opens its store in the 3D view cut at mid-height, the 2D slice one click away and kept by a
-reload, and `site_3d_example_opens` that `?view=2d` opens it on the slice at mid-height: on the 3D
-fixture, or on a store of that study which `VOXSTRATA_VIEWER_SITE3D_STORE` names (its
-`result.zarr`).
+reload, and `site_3d_example_opens` that `?view=2d` opens it on the slice at mid-height. The site's
+tests (`e2e/site.spec.ts`) run each page on a golden store of the pinned `@voxstrata/contract`
+(`fem-2d-lobule`, `fem-3d-lobule`, `fem-vessels`, `voxel-vessels`), or on the stores of the
+showcase: `showcase.lock.json` pins each page's store among the release assets of voxstrata (its
+URL, sha256 and format), `node scripts/showcase.mjs <dir>` fetches them into
+`<dir>/<page>/<name>/result.zarr`, and `VOXSTRATA_VIEWER_SITE2D_STORE`,
+`VOXSTRATA_VIEWER_SITE3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE` and
+`VOXSTRATA_VIEWER_SITE_VOXEL_STORE` name them (each a `result.zarr`).
 
 The 3D view (`src/gpu3d/`, [Viewer](index.md#the-3d-view)) draws with its own renderer,
 `createRenderer3d` of `renderer3d.ts`, on the device and the frame loop the 2D renderer shares:
@@ -192,8 +197,8 @@ overview). The local gates `e2e/view3d.perf.ts` (the project `perf`, on the mach
 `e2e/gpu-browser.ts`) hold a frame of a turn of the seven lobules (451,779 tetrahedra) under 16
 ms, the median of 60, timed from the start of its work to the GPU having done it
 (`renderer3dStats().frameMs`), on a store of
-`testdata/studies/lobules3d/perfusion.study.json` at `VOXSTRATA_PERF_LOBULES7` (default
-`~/results/voxstrata/lobules7-h150-308f3c9/result.zarr`; without it the gate is skipped, saying so),
+`testdata/studies/lobules3d/perfusion.study.json` of voxstrata which `VOXSTRATA_PERF_LOBULES7` names
+(no release carries it, `e2e/perf-store.ts`; without it the gate is skipped, saying so),
 a move of the clip on 10^6 tetrahedra under 100 ms, in the iso mode on 10^6 tetrahedra a change
 of a level and a new time (its values loaded before) under 200 ms each, and in the volume mode on
 10^6 tetrahedra a new time under 500 ms at opacity 100 % and 5 % (its values resampled and its

@@ -33,7 +33,7 @@ import { formatQuantity } from '../src/ui/format'
 import { contourLevels } from '../src/flow/pressure-levels'
 import { ARROW_STYLE } from '../src/gpu/flow2d-style'
 import type { Flow } from '../src/source/types'
-import { BUNDLE_MS, bundleSite, HAS_BROWSER_BUILD, LIVE_PAGE, stopIfRunning } from './live-site'
+import { BUNDLE_MS, bundleSite, LIVE_PAGE, stopIfRunning } from './live-site'
 
 /** `a[i]`, NaN past its end. */
 const at = (a: ArrayLike<number>, i: number) => a[i] ?? NaN
@@ -590,7 +590,6 @@ test.describe('the perfusion in the 2D view', () => {
 })
 
 test.describe('the live 2D demo', () => {
-  test.skip(!HAS_BROWSER_BUILD, 'no @voxstrata/wasm package: npm ci')
   test.describe.configure({ timeout: 240_000 })
   let site: string | undefined
   let served: Served | undefined
@@ -642,7 +641,10 @@ test.describe('the live 2D demo', () => {
   })
 })
 
-/** The environment variable which names a store of the docs' 2D example (its `result.zarr`). */
+/**
+ * The environment variable which names a store of the 2D example (its `result.zarr`): the
+ * showcase's app/lobule-2d, which `node scripts/showcase.mjs <dir>` fetches.
+ */
 const EXAMPLE_ENV = 'VOXSTRATA_VIEWER_EXAMPLE2D'
 
 /** The screenshots of the review by eye, into `VIEWER_SHOTS` when it is set. */
@@ -672,7 +674,7 @@ for (const size of [
         await review(page, testInfo, `flow2d-page-${name}.png`)
       })
 
-      // the docs' 2D example (a store of testdata/studies/lobules/viewer_example.study.json with
+      // the 2D example of the showcase (the run of viewer_example.study.json of voxstrata, with
       // its perfusion) as its page opens it
       test(`review_flow2d_example_${name}`, async ({ page }, testInfo) => {
         const store = process.env[EXAMPLE_ENV]

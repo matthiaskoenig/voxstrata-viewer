@@ -28,14 +28,12 @@ import { serve, type Served } from '../scripts/serve'
 import {
   BUNDLE_MS,
   bundleSite,
-  HAS_BROWSER_BUILD,
   LIVE_PAGE,
   slabFirstFrame,
   WASM_PACKAGE,
   stopIfRunning,
 } from './live-site'
 
-test.skip(!HAS_BROWSER_BUILD, 'no @voxstrata/wasm package: npm ci')
 test.describe.configure({ timeout: 240_000 })
 
 let dir: string | undefined

@@ -10,8 +10,8 @@ import { defineConfig } from '@playwright/test'
 // one without (the CI runners) needs the third as well. One worker: the local runs share the
 // machine with the simulations (docs/development.md).
 //
-// Two projects: `e2e` (the specs, CI and scripts/check.sh) and `perf` (the timing gates, local
-// only: scripts/check.sh runs it, CI does not), which launches its own browsers on the machine's
+// Two projects: `e2e` (the specs, which CI runs) and `perf` (the timing gates, local only: CI does
+// not run them), which launches its own browsers on the machine's
 // GPU where it has one.
 //
 // The dev server's port comes from `VOXSTRATA_VIEWER_PORT` (default 5181): worktrees that run their

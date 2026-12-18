@@ -1,7 +1,6 @@
-// The timing gates of the flow arrows (local only: `npm run e2e:perf`, which scripts/check.sh runs
-// and the CI viewer job does not), on 10^6 tetrahedra (the Kuhn box of the 3D fixture with its
-// perfusion, n = 55: 998,250), on the machine's GPU (e2e/gpu-browser.ts; on SwiftShader the
-// numbers are printed and not gated):
+// The timing gates of the flow arrows (local only: `npm run e2e:perf`, which CI does not run), on
+// 10^6 tetrahedra (the Kuhn box of the 3D fixture with its perfusion, n = 55: 998,250), on the
+// machine's GPU (e2e/gpu-browser.ts; on SwiftShader the numbers are printed and not gated):
 //
 // - turning with the arrows on: a frame within 16 ms (the gate of turning the seven lobules,
 //   view3d.perf.ts), the median of 60 frames of a turn by the arrow key, one per animation frame,

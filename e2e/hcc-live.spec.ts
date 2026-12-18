@@ -5,9 +5,8 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { serve, type Served } from '../scripts/serve'
-import { BUNDLE_MS, bundleSite, HAS_BROWSER_BUILD } from './live-site'
+import { BUNDLE_MS, bundleSite } from './live-site'
 
-test.skip(!HAS_BROWSER_BUILD, 'no @voxstrata/wasm package: npm ci')
 test.describe.configure({ timeout: 120_000 })
 
 let dir: string

@@ -1,9 +1,10 @@
 // The voxel engine's timing gates (docs/superpowers/specs/2026-12-09-voxel-viewer-design.md,
 // "Budgets and gates") in the one viewer's shell (index.html, ResultViewer.vue), on this machine's
 // GPU, on the stores of a hepatobiliary run read from a local server: `VOXSTRATA_VOXEL_STORE` (the
-// run of set 10 at 200 um) and `VOXSTRATA_VOXEL_STORE_100` (at 100 um), by default the reference
-// runs in /datam2/workspaces/slidesim-reference (docs/index.md, "The reference runs"). Skipped
-// where a store is not there. On SwiftShader the numbers are printed, not gated.
+// run of set 10 at 200 um), `VOXSTRATA_VOXEL_STORE_100` (at 100 um) and
+// `VOXSTRATA_VOXEL_STORE_10000` (set 10 000 at 200 um), each a result.zarr of the reference runs
+// (docs/index.md, "The reference runs"), which no release carries (e2e/perf-store.ts). A gate
+// whose variable is not set is skipped. On SwiftShader the numbers are printed, not gated.
 //
 // Four panels (the agent in blood, cells, bile and the MRI) in two scenes, as every panel follows
 // the slice bar: the 2D scene, four z slices at mid-height (`view=2d&slice=z:<mid>`), and the 3D
@@ -30,7 +31,6 @@
 // (`tag_outlines_keep_the_slice_move_and_the_cutaway_turning`). The gates read the engine
 // through the shell's test hook `window.voxelEngine` and move the view through the viewer
 // element's attributes, as a page embedding it does.
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -39,11 +39,13 @@ import { PNG } from 'pngjs'
 import { fixtureVoxel, type FieldFixture } from '../scripts/fixture-voxel'
 import { serve, type Served } from '../scripts/serve'
 import { launchChromium } from './gpu-browser'
+import { perfStore, useStore } from './perf-store'
 import { cardNote } from './machine'
 
-const REFERENCE = '/datam2/workspaces/slidesim-reference'
-const STORE_200 = process.env.VOXSTRATA_VOXEL_STORE ?? `${REFERENCE}/bile-200um/result.zarr`
-const STORE_100 = process.env.VOXSTRATA_VOXEL_STORE_100 ?? `${REFERENCE}/bile-100um/result.zarr`
+/** How a run of the bile study is made (docs/index.md, "The reference runs"). */
+const BILE = 'a result.zarr of voxstrata run of the bile study'
+const STORE_200 = perfStore('VOXSTRATA_VOXEL_STORE', `${BILE}, set 10 at 200 um`)
+const STORE_100 = perfStore('VOXSTRATA_VOXEL_STORE_100', `${BILE}, set 10 at 100 um`)
 /**
  * A step's frame with the 118 000 tubes of set 10 000 (576 000 pieces), their colours new: about
  * 10 ms of the CPU (the pieces' colours, written to the GPU alone) and the tubes and the volume
@@ -54,8 +56,7 @@ const TUBES_STEP_MS = 80
 /** A frame of panels at rest: within the display's 16.7 ms and a little. */
 const IDLE_FRAME_MS = 20
 /** Set 10 000 at 200 um: 118 000 of its vessels' pieces drawn as tubes. */
-const STORE_10000 =
-  process.env.VOXSTRATA_VOXEL_STORE_10000 ?? `${REFERENCE}/bile-set10000-200um/result.zarr`
+const STORE_10000 = perfStore('VOXSTRATA_VOXEL_STORE_10000', `${BILE}, set 10 000 at 200 um`)
 
 /**
  * The first picture: from the store's opening (the page's `voxstrata:open` mark) to the first frame
@@ -538,9 +539,9 @@ for (const [name, store] of [
   ['100 um', STORE_100],
 ] as const) {
   test(`the voxel viewer's gates on the bile run at ${name}`, async ({ baseURL }) => {
-    test.skip(!existsSync(store), `no store at ${store}`)
+    const path = useStore(store)
     test.setTimeout(900_000)
-    const server: Served = await serve(dirname(store))
+    const server: Served = await serve(dirname(path))
     const { browser, adapter, hardware } = await launchChromium(
       `${baseURL ?? ''}/e2e/harness/slice.html`,
     )
@@ -552,7 +553,7 @@ for (const [name, store] of [
       if (hardware) expect.soft(value, `${what} (${scene})`).toBeLessThan(budget)
     }
     try {
-      const url = `${server.url}${store.split('/').at(-1) ?? ''}`
+      const url = `${server.url}${path.split('/').at(-1) ?? ''}`
       const grid = await gridOf(url)
       for (const scene of scenes(grid)) {
         const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
@@ -743,12 +744,12 @@ test('the_cutaway_keeps_its_images_level_at_the_default_budget', async ({ baseUR
   // holds, and the mask's rank below the images': no mask brick held while one of an image's is
   // left out, so the images keep the level the budget gives them alone (but for the mask's
   // coarsest level, ranked with them, which is always held: the lumens drawn)
-  test.skip(!existsSync(STORE_100), `no store at ${STORE_100}`)
+  const store100 = useStore(STORE_100)
   test.setTimeout(600_000)
-  const server: Served = await serve(dirname(STORE_100))
+  const server: Served = await serve(dirname(store100))
   const { browser, adapter } = await launchChromium(`${baseURL ?? ''}/e2e/harness/slice.html`)
   try {
-    const url = `${server.url}${STORE_100.split('/').at(-1) ?? ''}`
+    const url = `${server.url}${store100.split('/').at(-1) ?? ''}`
     const grid = await gridOf(url)
     const page = await browser.newPage({ viewport: { width: 2560, height: 1600 } })
     await open(page, baseURL ?? '', url, {
@@ -796,14 +797,14 @@ for (const [name, store] of [
     // a time, the latest position winning), the markers follow every frame and look behind the
     // volume a few times a second among those picks, and no frame waits for a pick. The turning
     // without the pointer is measured in the same page first, for the cost of the picks
-    test.skip(!existsSync(store), `no store at ${store}`)
+    const path = useStore(store)
     test.setTimeout(600_000)
-    const server: Served = await serve(dirname(store))
+    const server: Served = await serve(dirname(path))
     const { browser, adapter, hardware } = await launchChromium(
       `${baseURL ?? ''}/e2e/harness/slice.html`,
     )
     try {
-      const url = `${server.url}${store.split('/').at(-1) ?? ''}`
+      const url = `${server.url}${path.split('/').at(-1) ?? ''}`
       const grid = await gridOf(url)
       const turning = scenes(grid).find((s) => s.name === '3D')
       if (!turning) throw new Error('no 3D scene')
@@ -895,14 +896,14 @@ for (const [name, store] of [
     },
   ]) {
     test(`${gate} at ${name}`, async ({ baseURL }) => {
-      test.skip(!existsSync(store), `no store at ${store}`)
+      const path = useStore(store)
       test.setTimeout(600_000)
-      const server: Served = await serve(dirname(store))
+      const server: Served = await serve(dirname(path))
       const { browser, adapter, hardware } = await launchChromium(
         `${baseURL ?? ''}/e2e/harness/slice.html`,
       )
       try {
-        const url = `${server.url}${store.split('/').at(-1) ?? ''}`
+        const url = `${server.url}${path.split('/').at(-1) ?? ''}`
         const grid = await gridOf(url)
         const turning = scenes(grid).find((s) => s.name === '3D')
         if (!turning) throw new Error('no 3D scene')
@@ -952,14 +953,14 @@ test('the_voxels_edges_keep_the_slice_move_and_the_cutaway_turning', async ({ ba
   // the 200 um run's four panels with Edges on: the 2D slices zoomed in until the grid of the
   // level drawn shows (no note of it hidden), the slice moved; the cutaway seen from 15 mm over
   // the middle of its cut face (its 200 um voxels about 6 px), turned
-  test.skip(!existsSync(STORE_200), `no store at ${STORE_200}`)
+  const store200 = useStore(STORE_200)
   test.setTimeout(600_000)
-  const server: Served = await serve(dirname(STORE_200))
+  const server: Served = await serve(dirname(store200))
   const { browser, adapter, hardware } = await launchChromium(
     `${baseURL ?? ''}/e2e/harness/slice.html`,
   )
   try {
-    const url = `${server.url}${STORE_200.split('/').at(-1) ?? ''}`
+    const url = `${server.url}${store200.split('/').at(-1) ?? ''}`
     const grid = await gridOf(url)
     const [slice, cutaway] = scenes(grid)
     if (!slice || !cutaway) throw new Error('no scenes')
@@ -1308,14 +1309,14 @@ for (const [name, store] of [
   ['100 um', STORE_100],
 ] as const) {
   test(`playback_of_the_reference_runs_shows_every_time at ${name}`, async ({ baseURL }) => {
-    test.skip(!existsSync(store), `no store at ${store}`)
+    const path = useStore(store)
     test.setTimeout(900_000)
-    const server: Served = await serve(dirname(store))
+    const server: Served = await serve(dirname(path))
     const { browser, adapter, hardware } = await launchChromium(
       `${baseURL ?? ''}/e2e/harness/slice.html`,
     )
     try {
-      const url = `${server.url}${store.split('/').at(-1) ?? ''}`
+      const url = `${server.url}${path.split('/').at(-1) ?? ''}`
       const grid = await gridOf(url)
       for (const pinless of scenes(grid)) {
         const scene = { ...pinless, query: `${pinless.query}&pins=${pinsAt(grid, 2)}` }
@@ -1403,9 +1404,9 @@ test('playback_of_118_000_tubes_steps_within_a_frame', async ({ baseURL }) => {
   // the tubes of set 10 000 coloured by their lumen at each new time: their colours only, not
   // the tubes again (a step took 80 to 130 ms, once 328 ms, of the pieces' colours worked out
   // through the colormap one by one and every tube made again for them)
-  test.skip(!existsSync(STORE_10000), `no store at ${STORE_10000}`)
+  const store10000 = useStore(STORE_10000)
   test.setTimeout(600_000)
-  const server: Served = await serve(dirname(STORE_10000))
+  const server: Served = await serve(dirname(store10000))
   const { browser, adapter, hardware } = await launchChromium(
     `${baseURL ?? ''}/e2e/harness/slice.html`,
   )
@@ -1413,7 +1414,7 @@ test('playback_of_118_000_tubes_steps_within_a_frame', async ({ baseURL }) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(String(error)))
-    const url = `${server.url}${STORE_10000.split('/').at(-1) ?? ''}`
+    const url = `${server.url}${store10000.split('/').at(-1) ?? ''}`
     const grid = await gridOf(url)
     await open(page, baseURL ?? '', url, {
       name: '3D',
@@ -1457,15 +1458,15 @@ test('an_idle_iso_panel_on_its_default_values_keeps_the_frame', async ({ baseURL
   // iso panels of default values at rest: nothing to draw, the frames at the display's rate (the
   // default values were worked out again, the sample sorted, in every view of every frame: 20 to
   // 40 ms a frame)
-  test.skip(!existsSync(STORE_200), `no store at ${STORE_200}`)
+  const store200 = useStore(STORE_200)
   test.setTimeout(300_000)
-  const server: Served = await serve(dirname(STORE_200))
+  const server: Served = await serve(dirname(store200))
   const { browser, adapter, hardware } = await launchChromium(
     `${baseURL ?? ''}/e2e/harness/slice.html`,
   )
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    const url = `${server.url}${STORE_200.split('/').at(-1) ?? ''}`
+    const url = `${server.url}${store200.split('/').at(-1) ?? ''}`
     const grid = await gridOf(url)
     await open(page, baseURL ?? '', url, {
       name: 'iso',

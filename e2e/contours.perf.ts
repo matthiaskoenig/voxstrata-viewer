@@ -13,19 +13,20 @@
 // The time from the checkbox to the first frame with the lines (their buffers sized on the CPU,
 // the surface's lines and the cut's extracted) is printed. Each gated time is measured on a GPU
 // the other processes leave alone (gpu-share.ts).
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { BOX3D_SIDE, fixtureBox3d } from '../scripts/fixture-result'
 import { serve, type Served } from '../scripts/serve'
 import { launchChromium } from './gpu-browser'
+import { perfStore, useStore } from './perf-store'
 import { gateMessage, QuietGpu } from './gpu-share'
 
-const LOBULES7 =
-  process.env.VOXSTRATA_PERF_LOBULES7 ??
-  join(homedir(), 'results/voxstrata/lobules7-h150-308f3c9/result.zarr')
+const LOBULES7 = perfStore(
+  'VOXSTRATA_PERF_LOBULES7',
+  'the result.zarr of `voxstrata run testdata/studies/lobules3d/perfusion.study.json` of voxstrata',
+)
 const FRAMES = 60
 const WARM = 10
 const TURN_GATE_MS = 16
@@ -204,19 +205,15 @@ test('turning and moving the clip of 10^6 tets with the pressure lines', async (
 })
 
 test('turning the seven lobules with plines=1 < 16 ms per frame', async ({ baseURL }) => {
-  test.skip(
-    !existsSync(LOBULES7),
-    `no store of the seven lobules at ${LOBULES7} (VOXSTRATA_PERF_LOBULES7): ` +
-      'voxstrata run testdata/studies/lobules3d/perfusion.study.json',
-  )
+  const lobules7 = useStore(LOBULES7)
   test.setTimeout(300_000)
   const base = baseURL ?? ''
-  const lobules = await serve(dirname(LOBULES7))
+  const lobules = await serve(dirname(lobules7))
   const { browser, adapter, hardware } = await launchChromium(`${base}/e2e/harness/slice.html`)
   const quiet = new QuietGpu(hardware)
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    await open3d(page, base, `${lobules.url}${basename(LOBULES7)}`, '&plines=1')
+    await open3d(page, base, `${lobules.url}${basename(lobules7)}`, '&plines=1')
     const flow = await page.getByRole('checkbox', { name: 'Pressure lines' }).count()
     const turned = await quiet.measure(() => turn(page))
     const { median, text } = summary(turned.value)

@@ -3,7 +3,6 @@
 // scripts/bundle.sh, the pages in showcase/ as on the documentation's site, and the first frame of
 // the 3D slab.
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
@@ -11,25 +10,14 @@ import { expect, type Page } from '@playwright/test'
 /** The repository's root, which holds scripts/bundle.sh. */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** The package of the browser build, which bundle.sh copies and the Node runs of the tests load. */
+/**
+ * The package of the browser build (a dependency, so there once `npm ci` has run), which bundle.sh
+ * copies and the Node runs of the tests load.
+ */
 export const WASM_PACKAGE = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../node_modules/@voxstrata/wasm',
 )
-
-/** What bundle.sh copies of @voxstrata/wasm: its files are there once `npm ci` has run. */
-const BROWSER_BUILD = [
-  'voxstrata.wasm',
-  'voxstrata.mjs',
-  'sbmlsim-core/compiler.wasm',
-  'sbmlsim-core/mathlib.wasm',
-  'sbmlsim-core/compile.mjs',
-  'sbmlsim-core/kernel.mjs',
-  'live/spt_liver_cell.xml',
-].map((path) => join(WASM_PACKAGE, path))
-
-/** Whether the package of the browser build is installed, which the bundle needs. */
-export const HAS_BROWSER_BUILD = BROWSER_BUILD.every((file) => existsSync(file))
 
 /** The longest the bundle may take. */
 export const BUNDLE_MS = 180_000

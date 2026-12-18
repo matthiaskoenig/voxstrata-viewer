@@ -1,16 +1,16 @@
-// The local gates of the live page's 3D slabs (`npm run e2e:perf`, which scripts/check.sh runs and
-// the CI viewer job does not). The default slab's first frame, from Run to the output time 0 drawn
-// in the 3D view (the live page opens a slab in it), within 60 s: the mesh (Mmg's mmg3d in wasm),
-// the flow and the setup of 32,035 tetrahedra in the browser build, and the view cut at its slice
-// drawn. The 150 µm slab (63,974 tetrahedra) run to its end in Chromium and in Firefox, its wasm
-// memory past 2 GiB and within the 4 GiB of wasm32: its wall time and its peak memory printed, its
-// last frame in the 3D view saved as a screenshot (`tall-slab-<browser>.png` in the test's output
-// directory); `VOXSTRATA_PERF_TALL_MINUTES` sets its simulated minutes (default 2). Chromium on the
-// machine's GPU (e2e/gpu-browser.ts); on SwiftShader (no GPU, or
-// `VOXSTRATA_PERF_BACKEND=swiftshader`) the first frame's time is printed and not gated, as
-// e2e/live.spec.ts records it in CI. Firefox is Playwright's (`npx playwright install firefox`),
-// without it its run is skipped. The bundle of scripts/bundle.sh is made here, where the
-// browser build exists. 2 kernel workers, for the CPU rules (docs/development.md).
+// The local gates of the live page's 3D slabs (`npm run e2e:perf`, which CI does not run). The
+// default slab's first frame, from Run to the output time 0 drawn in the 3D view (the live page
+// opens a slab in it), within 60 s: the mesh (Mmg's mmg3d in wasm), the flow and the setup of
+// 32,035 tetrahedra in the browser build, and the view cut at its slice drawn. The 150 µm slab
+// (63,974 tetrahedra) run to its end in Chromium and in Firefox, its wasm memory past 2 GiB and
+// within the 4 GiB of wasm32: its wall time and its peak memory printed, its last frame in the 3D
+// view saved as a screenshot (`tall-slab-<browser>.png` in the test's output directory);
+// `VOXSTRATA_PERF_TALL_MINUTES` sets its simulated minutes (default 2). Chromium on the machine's
+// GPU (e2e/gpu-browser.ts); on SwiftShader (no GPU, or `VOXSTRATA_PERF_BACKEND=swiftshader`) the
+// first frame's time is printed and not gated, as e2e/live.spec.ts records it in CI. Firefox is
+// Playwright's (`npx playwright install firefox`), without it its run is skipped. The bundle of
+// scripts/bundle.sh is made here, of the pinned @voxstrata/wasm. 2 kernel workers, for the CPU
+// rules (docs/development.md).
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -18,22 +18,13 @@ import { join } from 'node:path'
 import { expect, firefox, test, type Browser, type TestInfo } from '@playwright/test'
 import { SLABS } from '../src/live/study'
 import { serve, type Served } from '../scripts/serve'
-import {
-  BUNDLE_MS,
-  bundleSite,
-  HAS_BROWSER_BUILD,
-  LIVE_PAGE,
-  slabFirstFrame,
-  stopIfRunning,
-} from './live-site'
+import { BUNDLE_MS, bundleSite, LIVE_PAGE, slabFirstFrame, stopIfRunning } from './live-site'
 import { adapterOf, launchChromium } from './gpu-browser'
 
 const GATE_MS = 60_000
 
 /** The simulated minutes of the 150 µm slab's runs. */
 const TALL_MINUTES = Number(process.env.VOXSTRATA_PERF_TALL_MINUTES ?? '2')
-
-test.skip(!HAS_BROWSER_BUILD, 'no @voxstrata/wasm package: npm ci')
 
 let dir: string
 let served: Served
