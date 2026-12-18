@@ -738,10 +738,11 @@ each beside the page as `<name>/result.zarr`, where `?result=<name>/result.zarr`
 Seven runs of the voxel engine keep what a store holds today: the run's record, its inputs, the
 description of every image and the velocities. Each is the bile study
 (`testdata/studies/voxels/vessels_10_ged_trees_bile.study.json`) or a variant of it, run on one
-card. They live on the workstation in `/datam2/workspaces/slidesim-reference/<name>/`, each with
-its `result.zarr`, `summary.json` and `run.log` (the run's progress and `/usr/bin/time -v`). They
-are too large for the repository and the site. The wall time, the GPU and the precision are those
-of the store's record ([About this run](#voxel-results)); the size is that of the store's files.
+card. Too large for the repository and the site, they are kept in a directory of their own
+(`<references>` below), each in `<references>/<name>/` with its `result.zarr`, `summary.json` and
+`run.log` (the run's progress and `/usr/bin/time -v`). The wall time, the GPU and the precision
+are those of the store's record ([About this run](#voxel-results)); the size is that of the store's
+files.
 
 Three were made on 2026-12-09 from main at `b3d0c88c` on hu-gpu (`--device cuda --threads 32`),
 `bile-200um` again on 2026-12-12 at `308f3c98`, after the rename to voxstrata:
@@ -777,7 +778,7 @@ To open one, serve the directory and the viewer's page:
 ```bash
 (
   trap 'kill 0' EXIT
-  node scripts/serve.ts /datam2/workspaces/slidesim-reference 8010 &
+  node scripts/serve.ts <references> 8010 &
   npx vite --port 5173
 )
 ```
