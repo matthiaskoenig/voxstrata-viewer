@@ -7,7 +7,13 @@
 //   example's prerelease, which holds result.zarr), each URL downloaded once;
 // - each download checked against its pinned sha256, and each store's format (the root's
 //   attribute "version" of result/4, "voxstrata"."contract" of result/5) against its pinned one:
-//   a store that differs fails the script, named <page>/<name>, and is not left in <out dir>.
+//   a store that differs fails the script, named <page>/<name>, and is not left in <out dir>, as
+//   does a download which fails after its retries, named with its URL;
+// - each tar listed before it is unpacked: regular files and directories only (no symbolic or hard
+//   link, no device), no member absolute or with a `..` among its parts, so that nothing is
+//   written outside the folder it is unpacked into; a member's leading `./` is no part of its name
+//   (`./manifest.json` is `manifest.json`); unpacked without the owners and modes the tar names
+//   (`--no-same-owner`, `--no-same-permissions`: root would otherwise take them over).
 //
 // scripts/bundle.sh then puts a store beside its page (`example=<out>/<page>/<name>/result.zarr`),
 // and the site's end-to-end tests (e2e/site.spec.ts) read them through VOXSTRATA_VIEWER_SITE*.
@@ -86,9 +92,10 @@ async function download(url, file) {
       await pipeline(response, hashing, createWriteStream(file))
       return hash.digest('hex')
     } catch (error) {
-      if (attempt >= ATTEMPTS) throw new Error(`${url}: ${String(error)}`, { cause: error })
+      const why = error instanceof Error ? error.message : String(error)
+      if (attempt >= ATTEMPTS) throw new Error(`${url}: ${why}`, { cause: error })
       const ms = RETRY_MS * 2 ** (attempt - 1)
-      console.error(`${url}: ${String(error)}; again in ${String(ms / 1000)} s`)
+      console.error(`${url}: ${why}; again in ${String(ms / 1000)} s`)
       await new Promise((done) => setTimeout(done, ms))
     }
   }
@@ -101,23 +108,66 @@ async function formatOf(store) {
   return attributes.voxstrata?.contract ?? attributes.version
 }
 
+/** The options of every extraction: the owners and modes the tar names are not taken over. */
+const EXTRACT = ['--no-same-owner', '--no-same-permissions']
+
+/**
+ * The members of the tar `file` (from `url`), by their names without a leading `./`: each the name
+ * the tar lists it by. Fails with `label` where a member is no regular file or directory (a link
+ * of either kind, a device), or where its name is absolute or has `..` among its parts.
+ */
+function members(label, file, url) {
+  const lines = (args) =>
+    tar(label, args)
+      .split('\n')
+      .filter((line) => line !== '')
+  const names = lines(['-tf', file])
+  const kinds = lines(['-tvf', file]).map((line) => line[0])
+  if (kinds.length !== names.length) throw new PinError(`${label}: cannot list ${url}`)
+  const out = new Map()
+  names.forEach((listed, k) => {
+    const name = listed.replace(/^(\.\/)+/, '')
+    if (kinds[k] !== '-' && kinds[k] !== 'd') {
+      throw new PinError(`${label}: ${url} holds ${listed}, which is no regular file or directory`)
+    }
+    if (name.startsWith('/') || name.split('/').includes('..')) {
+      throw new PinError(
+        `${label}: ${url} holds ${listed}, a path outside the folder it unpacks in`,
+      )
+    }
+    out.set(name, listed)
+  })
+  return out
+}
+
+/**
+ * Unpacks the result.zarr of the tar `file` (from `url`) into the folder `into`: the tar's members
+ * checked first (`members`).
+ */
+function unpackStore(label, file, url, into) {
+  const listed = [...members(label, file, url)].find(([name]) => name.startsWith('result.zarr/'))
+  if (!listed) throw new PinError(`${label}: no result.zarr in ${url}`)
+  // the folder as the tar names it: `result.zarr` or `./result.zarr`
+  const top = listed[1].slice(0, listed[1].length - listed[0].length) + 'result.zarr'
+  tar(label, ['-xf', file, '-C', into, ...EXTRACT, top])
+}
+
 /**
  * Unpacks the result.zarr of the store `entry` from the tar `file` into the folder `into`: from
  * <name>.result.zarr.tar of a showcase archive, or from the tar of the store itself.
  */
 function unpack(entry, label, file, into, work) {
-  const entries = new Set(tar(label, ['-tf', file]).split('\n'))
-  const inner = `${entry.name}.result.zarr.tar`
-  if (entries.has('manifest.json')) {
-    if (!entries.has(inner)) throw new PinError(`${label}: no ${inner} in ${entry.url}`)
-    tar(label, ['-xf', file, '-C', work, inner])
-    tar(label, ['-xf', join(work, inner), '-C', into, 'result.zarr'])
-    return rm(join(work, inner))
+  const entries = members(label, file, entry.url)
+  if (!entries.has('manifest.json')) {
+    unpackStore(label, file, entry.url, into)
+    return Promise.resolve()
   }
-  if (![...entries].some((path) => path.startsWith('result.zarr/')))
-    throw new PinError(`${label}: no result.zarr in ${entry.url}`)
-  tar(label, ['-xf', file, '-C', into, 'result.zarr'])
-  return Promise.resolve()
+  const inner = `${entry.name}.result.zarr.tar`
+  const listed = entries.get(inner)
+  if (listed === undefined) throw new PinError(`${label}: no ${inner} in ${entry.url}`)
+  tar(label, ['-xf', file, '-C', work, ...EXTRACT, listed])
+  unpackStore(label, join(work, inner), `${inner} of ${entry.url}`, into)
+  return rm(join(work, inner))
 }
 
 async function main(args) {
@@ -143,7 +193,12 @@ async function main(args) {
       if (!got) {
         const file = join(work, `download-${String(downloads.size)}.tar`)
         console.log(`download ${entry.url}`)
-        got = { file, sha256: await download(entry.url, file) }
+        try {
+          got = { file, sha256: await download(entry.url, file) }
+        } catch (error) {
+          // the store and the URL that failed, as a pin which differs is told
+          throw new PinError(`${label}: ${error instanceof Error ? error.message : String(error)}`)
+        }
         downloads.set(entry.url, got)
       }
       if (got.sha256 !== entry.sha256) {
