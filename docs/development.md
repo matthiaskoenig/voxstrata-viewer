@@ -92,13 +92,19 @@ scripts/showcase.mjs "$RUNNER_TEMP/showcase"`), `scripts/bundle.sh` for each pag
 then `e2e/site.spec.ts` on those stores (`VOXSTRATA_VIEWER_SITE2D_STORE`,
 `VOXSTRATA_VIEWER_SITE3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE`,
 `VOXSTRATA_VIEWER_SITE_VOXEL_STORE`) and the site's size (at most 1 GB, the bound of GitHub Pages).
+The fetched stores are cached under the hash of `showcase.lock.json` and `scripts/showcase.mjs`,
+saved by runs on `main`, so that a pull request which leaves the pins alone fetches nothing. The
+site's tests build bundles of their own from the same inputs (`e2e/live-site.ts`), not `site/`.
 Only a push to `main` deploys it to GitHub Pages (the source "GitHub Actions" of the repository's
 Pages settings), after all of that passed.
 
 CI does not run the timing gates (`npm run e2e:perf`, the project `perf`): they need the machine's
 GPU and, for the largest of them, stores which no release carries (`VOXSTRATA_PERF_LOBULES7`,
 `e2e/perf-store.ts`). They run locally, on a machine with a GPU, before a change of the renderer is
-merged; a gate whose store is not named is skipped, saying so.
+merged; a gate whose store is not named is skipped, saying so. Until the stores of the FEM gates are
+published and a machine with a GPU runs them for this repository, a change is checked without them
+(lint, type check, unit and end-to-end tests), and its pull request says that the gates were not
+run.
 
 ## Releases
 
@@ -122,8 +128,9 @@ The release workflow, `.github/workflows/release.yml`, runs on the tag:
 
 1. `version`: `versions.mjs check` of the tag;
 2. `bundle`: the live lobule demo, `scripts/bundle.sh <site> lobule` (the page, the viewer's build,
-   the browser build of the pinned `@voxstrata/wasm` with its third-party notice and Mmg's license
-   texts), packed by `node scripts/release/pack.mjs <page dir> <version> <out dir>` as
+   the browser build of the pinned `@voxstrata/wasm` with its own license as `LICENSE-voxstrata`,
+   its third-party notice and Mmg's license texts), packed by
+   `node scripts/release/pack.mjs <page dir> <version> <out dir>` as
    `voxstrata-lobule-v<version>.tar.gz` with its `.sha256`: every entry under `voxstrata/`, the
    viewer's `LICENSE`, and `voxstrata/versions.json`, `{ "voxstrata-viewer": <version>,
    "voxstrata": <the pinned @voxstrata/wasm> }`. The archive is deterministic (entries sorted, times
@@ -138,15 +145,32 @@ Nothing goes to npm: `@voxstrata/viewer` is private. A run by hand (Actions, rel
 workflow" on `main`) is a dry run of `package.json`'s version: `version` and `bundle` run, the
 release is skipped.
 
+**The first release.** `package.json` holds `0.1.0`, which `cut.sh` refuses (the files hold it
+already), so the first cut is the prerelease `scripts/release/cut.sh 0.1.0-rc.1`, then `0.1.0`
+once it has been looked at. For a new repository the order is: create the repository on GitHub,
+enable GitHub Pages with the source "GitHub Actions" (Settings, Pages; this also creates the
+environment `github-pages`), then push `main`, and only then the first tag. Check that the
+environment `github-pages` lets `main` deploy (Settings, Environments, its deployment branches). If
+the job `deploy` of the very first run of `docs.yml` still fails while Pages finishes its setup,
+re-run the failed job.
+
 ## Dependabot
 
-`.github/dependabot.yml` keeps the dependencies current. `@voxstrata/contract` and
-`@voxstrata/wasm` are looked at every day, in one pull request of the group `voxstrata`;
-Dependabot offers a prerelease to a pin which is one, so the pins follow the simulator's `-rc.N`.
-Such a pull request is merged when it is green: its CI runs the readers against the new golden
-stores and the live pages on the new browser build. Every other npm dependency is looked at once a
-week, in one pull request, and so are the actions of the workflows (the third-party ones pinned by
-commit SHA with their version in a comment, which Dependabot updates together).
+`.github/dependabot.yml` keeps the dependencies current, with one entry for npm, looked at every
+day:
+
+- `@voxstrata/contract` and `@voxstrata/wasm` in one pull request of the group `voxstrata`, as
+  soon as they are published: they are excluded from the cooldown. Dependabot offers a prerelease
+  to a pin which is one, so the pins follow the simulator's `-rc.N`. Such a pull request is merged
+  when it is green: its CI runs the readers against the new golden stores and the live pages on
+  the new browser build.
+- every other npm dependency in one pull request of the group `dependencies`, a version only once
+  it is 7 days old (`cooldown: default-days: 7`), so that a version withdrawn soon after its
+  publication never reaches a pull request.
+
+The actions are looked at once a week, in one pull request: those of the workflows and those of
+the composite actions in `.github/actions/*` (the third-party ones pinned by commit SHA with their
+version in a comment, which Dependabot updates together).
 
 ## The viewer
 

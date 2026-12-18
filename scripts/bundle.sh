@@ -24,8 +24,9 @@
 #   (pool.mjs, kernel-worker.mjs), sbmlsim-core's compile.mjs and kernel.mjs in sbmlsim-core/,
 #   voxstrata.wasm, sbmlsim-core's compiler.wasm and mathlib.wasm, and the page's inputs of the
 #   package's live/ (the SBML of the SPT cell model; the HCC scenes, studies, SBML and
-#   compositions); the package's third-party notice LICENSE-THIRD-PARTY with the license texts of
-#   Mmg it names (GPL-3.0.txt, LGPL-3.0.txt), beside the modules they cover; and the service
+#   compositions); the package's license as LICENSE-voxstrata (its LICENSE, to which its notice
+#   refers), its third-party notice LICENSE-THIRD-PARTY and the license texts of Mmg it names
+#   (GPL-3.0.txt, LGPL-3.0.txt), beside the modules they cover; and the service
 #   worker coi.js, which makes the page cross-origin isolated (docs/showcase/lobule/coi.js), and
 #   for lobule its simulation worker worker.mjs.
 #
@@ -99,6 +100,7 @@ case "$PAGE" in
       "$PKG/sbmlsim-core/kernel.mjs"
       "$PKG/live/spt_liver_cell.xml"
       "$PKG/live/hcc/exclusive/scene.json"
+      "$PKG/LICENSE"
       "$PKG/LICENSE-THIRD-PARTY"
       "$PKG/GPL-3.0.txt"
       "$PKG/LGPL-3.0.txt"
@@ -144,6 +146,7 @@ if [[ "$PAGE" == lobule || "$PAGE" == hcc ]]; then
   cp "$PKG"/{voxstrata.mjs,pool.mjs,kernel-worker.mjs,voxstrata.wasm} "$OUT/"
   cp "$PKG/sbmlsim-core/compile.mjs" "$PKG/sbmlsim-core/kernel.mjs" "$OUT/sbmlsim-core/"
   cp "$PKG/sbmlsim-core/compiler.wasm" "$PKG/sbmlsim-core/mathlib.wasm" "$OUT/"
+  cp "$PKG/LICENSE" "$OUT/LICENSE-voxstrata"
   cp "$PKG"/{LICENSE-THIRD-PARTY,GPL-3.0.txt,LGPL-3.0.txt} "$OUT/"
 fi
 if [[ "$PAGE" == lobule ]]; then

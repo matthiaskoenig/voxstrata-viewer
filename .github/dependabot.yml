@@ -1,40 +1,34 @@
-# The dependencies, kept current.
+# The dependencies, kept current (docs/development.md, Dependabot).
 #
-# npm: the simulator's packages (@voxstrata/contract and @voxstrata/wasm, pinned exactly) every
-# day in one pull request of the group voxstrata, prereleases included: Dependabot offers a
-# prerelease to a pin which is one, so that the pins follow the simulator's -rc.N; every other
-# dependency once a week, in one pull request.
+# npm, looked at every day:
+# - the simulator's packages (@voxstrata/contract and @voxstrata/wasm, pinned exactly) in one pull
+#   request of the group voxstrata, as soon as they are published (no cooldown), prereleases
+#   included: Dependabot offers a prerelease to a pin which is one, so that the pins follow the
+#   simulator's -rc.N;
+# - every other dependency in one pull request of the group dependencies, a version once it is
+#   7 days old (the cooldown), which keeps a version pulled soon after its publication out.
 #
-# The actions of the workflows: the third-party ones are pinned by commit SHA with their version
-# in a comment (`uses: owner/action@<sha> # vX.Y.Z`), which Dependabot updates together. One pull
-# request a week for all of them.
+# The actions of the workflows and of the composite actions (.github/actions/*): the third-party
+# ones are pinned by commit SHA with their version in a comment (`uses: owner/action@<sha> #
+# vX.Y.Z`), which Dependabot updates together. One pull request a week for all of them.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: daily
-    allow:
-      - dependency-name: '@voxstrata/*'
+    cooldown:
+      default-days: 7
+      exclude: ['@voxstrata/*']
     groups:
       voxstrata:
         patterns: ['@voxstrata/*']
-
-  - package-ecosystem: npm
-    directory: /
-    # Dependabot takes one entry per ecosystem, directory and target branch: the default branch
-    # named here makes this one a second
-    target-branch: main
-    schedule:
-      interval: weekly
-    ignore:
-      - dependency-name: '@voxstrata/*'
-    groups:
       dependencies:
         patterns: ['*']
+        exclude-patterns: ['@voxstrata/*']
 
   - package-ecosystem: github-actions
-    directory: /
+    directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
     groups:

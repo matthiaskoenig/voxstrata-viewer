@@ -8,7 +8,8 @@
 //   (tui-lobule's scripts/assets.mjs);
 // - voxstrata/versions.json: { "voxstrata-viewer": <version>, "voxstrata": <the pinned
 //   @voxstrata/wasm> }, which says which simulator the bundle runs;
-// - voxstrata/LICENSE: the viewer's (MIT);
+// - voxstrata/LICENSE: the viewer's (MIT); LICENSE-voxstrata, LICENSE-THIRD-PARTY and Mmg's texts
+//   of @voxstrata/wasm come with the page;
 // - deterministic: the entries sorted by name, mtime 0, uid and gid 0, the modes a+rX,u+w,go-w,
 //   gzip without a name or time (the simulator's scripts/release/showcase.sh packs alike).
 //
@@ -51,6 +52,7 @@ export const PAGE_FILES = [
   'compiler.wasm',
   'mathlib.wasm',
   'spt_liver_cell.xml',
+  'LICENSE-voxstrata',
   'LICENSE-THIRD-PARTY',
   'GPL-3.0.txt',
   'LGPL-3.0.txt',

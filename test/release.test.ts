@@ -206,10 +206,10 @@ describe('scripts/release/pack.mjs', () => {
   it('the_bundle_refuses_a_page_without_a_part', async () => {
     await expect(
       packLobule({
-        page: page('voxstrata.wasm', 'LICENSE-THIRD-PARTY'),
+        page: page('voxstrata.wasm', 'LICENSE-voxstrata'),
         version: PACKAGE.version,
         out: join(dir, 'out'),
       }),
-    ).rejects.toThrow('lacks voxstrata.wasm, LICENSE-THIRD-PARTY: run scripts/bundle.sh')
+    ).rejects.toThrow('lacks voxstrata.wasm, LICENSE-voxstrata: run scripts/bundle.sh')
   })
 })

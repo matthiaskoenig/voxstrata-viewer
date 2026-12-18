@@ -42,10 +42,27 @@ jobs:
       - name: Build the documentation
         # --strict fails on any warning, such as a link to a page that does not exist
         run: uvx --from zensical==0.1.3 zensical build --clean --strict
+      - name: Restore the showcase's stores
+        # The stores as scripts/showcase.mjs left them, under the hash of their pins (and of the
+        # script, which decides the layout): an entry holds exactly the stores showcase.lock.json
+        # pins, checked when they were fetched. Saved by main only, as the Playwright browsers;
+        # pull requests read main's entry and fetch nothing while the pins are unchanged.
+        id: showcase
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/showcase
+          key: showcase-${{ hashFiles('showcase.lock.json', 'scripts/showcase.mjs') }}
       - name: Fetch the showcase's stores
         # into $RUNNER_TEMP/showcase/<page>/<name>/result.zarr; a download whose sha256 or a store
         # whose format differs from its pin fails the job, naming it
+        if: steps.showcase.outputs.cache-hit != 'true'
         run: node scripts/showcase.mjs "$RUNNER_TEMP/showcase"
+      - name: Save the showcase's stores
+        if: github.ref == 'refs/heads/main' && steps.showcase.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/showcase
+          key: ${{ steps.showcase.outputs.cache-primary-key }}
       - name: Bundle the showcase's pages
         env:
           STORES: ${{ runner.temp }}/showcase
@@ -60,7 +77,10 @@ jobs:
       - uses: ./.github/actions/playwright
       - name: Test the pages on their stores
         # e2e/site.spec.ts on the showcase's stores instead of the golden ones, in Chromium with
-        # WebGPU on SwiftShader as the end-to-end tests of ci.yml
+        # WebGPU on SwiftShader as the end-to-end tests of ci.yml. The tests build bundles of their
+        # own (e2e/live-site.ts, into a temporary site under /voxstrata-viewer/) with the same
+        # scripts/bundle.sh from the same inputs, the checkout and these stores, rather than
+        # testing site/ itself.
         env:
           VOXSTRATA_VIEWER_SITE2D_STORE: ${{ runner.temp }}/showcase/app/lobule-2d/result.zarr
           VOXSTRATA_VIEWER_SITE3D_STORE: ${{ runner.temp }}/showcase/app3d/lobule-3d/result.zarr
