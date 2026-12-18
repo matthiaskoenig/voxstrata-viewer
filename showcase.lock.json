@@ -1,18 +1,18 @@
 {
-  "voxstrata": "0.2.0-rc.3",
+  "voxstrata": "0.2.0",
   "stores": [
     {
       "page": "app",
       "name": "lobule-2d",
-      "url": "https://github.com/matthiaskoenig/voxstrata/releases/download/v0.2.0-rc.3/voxstrata-showcase-0.2.0-rc.3.tar",
-      "sha256": "1fe51fcd3ea3497241e4cda5ad5a36f98ea2509ee788208ce7880a8c98afa7e6",
+      "url": "https://github.com/matthiaskoenig/voxstrata/releases/download/v0.2.0/voxstrata-showcase-0.2.0.tar",
+      "sha256": "2eb2a8cfb2f0b2a93158489eda14baf58c6973e882ccdda3ad704b42137f7fca",
       "format": "result/4"
     },
     {
       "page": "app3d",
       "name": "lobule-3d",
-      "url": "https://github.com/matthiaskoenig/voxstrata/releases/download/v0.2.0-rc.3/voxstrata-showcase-0.2.0-rc.3.tar",
-      "sha256": "1fe51fcd3ea3497241e4cda5ad5a36f98ea2509ee788208ce7880a8c98afa7e6",
+      "url": "https://github.com/matthiaskoenig/voxstrata/releases/download/v0.2.0/voxstrata-showcase-0.2.0.tar",
+      "sha256": "2eb2a8cfb2f0b2a93158489eda14baf58c6973e882ccdda3ad704b42137f7fca",
       "format": "result/4"
     },
     {
@@ -25,8 +25,8 @@
     {
       "page": "voxel",
       "name": "voxel-bile-1000um",
-      "url": "https://github.com/matthiaskoenig/voxstrata/releases/download/v0.2.0-rc.3/voxstrata-showcase-0.2.0-rc.3.tar",
-      "sha256": "1fe51fcd3ea3497241e4cda5ad5a36f98ea2509ee788208ce7880a8c98afa7e6",
+      "url": "https://github.com/matthiaskoenig/voxstrata/releases/download/v0.2.0/voxstrata-showcase-0.2.0.tar",
+      "sha256": "2eb2a8cfb2f0b2a93158489eda14baf58c6973e882ccdda3ad704b42137f7fca",
       "format": "result/5"
     }
   ]
