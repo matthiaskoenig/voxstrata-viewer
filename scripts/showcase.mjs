@@ -16,7 +16,8 @@
 //   (`--no-same-owner`, `--no-same-permissions`: root would otherwise take them over).
 //
 // scripts/bundle.sh then puts a store beside its page (`example=<out>/<page>/<name>/result.zarr`),
-// and the site's end-to-end tests (e2e/site.spec.ts) read them through VOXSTRATA_VIEWER_SITE*.
+// and the site's end-to-end tests (e2e/site.spec.ts) read them through
+// VOXSTRATA_VIEWER_SITE_<PAGE>_STORE.
 //
 // Usage: node scripts/showcase.mjs <out dir> [<lock>]   (the lock: showcase.lock.json by default)
 // Needs: tar. Usage errors exit 2, a store that fails its pin 1.

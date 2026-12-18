@@ -14,10 +14,9 @@
 //
 // The stores: the golden stores of the pinned @voxstrata/contract (fem-2d-lobule, fem-3d-lobule,
 // fem-vessels and voxel-vessels), or the showcase's stores of showcase.lock.json, which
-// `node scripts/showcase.mjs <dir>` fetches and VOXSTRATA_VIEWER_SITE2D_STORE,
-// VOXSTRATA_VIEWER_SITE3D_STORE, VOXSTRATA_VIEWER_SITE_VESSELS_STORE and
-// VOXSTRATA_VIEWER_SITE_VOXEL_STORE name (each a result.zarr), as the docs workflow tests the site
-// it deploys. The site is served under /voxstrata-viewer/, as GitHub Pages serves a project site.
+// `node scripts/showcase.mjs <dir>` fetches and VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names, by the
+// page of the lock (VOXSTRATA_VIEWER_SITE_APP_STORE, ..._APP3D_STORE, ..._VESSELS_STORE,
+// ..._VOXEL_STORE, each a result.zarr), as the docs workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as GitHub Pages serves a project site.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,18 +36,14 @@ import { goldenDir, type GoldenCase } from '../test/golden'
 const BUNDLE_MS = 120_000
 
 /**
- * The store of the page `env` names (its result.zarr, a store of the showcase), else that of the
- * golden case `golden`.
+ * The store of the page `page` (as showcase.lock.json names it) which its environment variable
+ * VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names (its result.zarr, a store of the showcase), else that of
+ * the golden case `golden`.
  */
-function storeOf(env: string, golden: GoldenCase): string {
-  const named = process.env[env]
+function storeOf(page: string, golden: GoldenCase): string {
+  const named = process.env[`VOXSTRATA_VIEWER_SITE_${page.toUpperCase()}_STORE`]
   return named !== undefined && named !== '' ? named : join(goldenDir(golden), 'result.zarr')
 }
-/** The environment variables which name the showcase's stores of the pages. */
-const SITE2D_STORE_ENV = 'VOXSTRATA_VIEWER_SITE2D_STORE'
-const SITE3D_STORE_ENV = 'VOXSTRATA_VIEWER_SITE3D_STORE'
-const VESSELS_STORE_ENV = 'VOXSTRATA_VIEWER_SITE_VESSELS_STORE'
-const VOXEL_STORE_ENV = 'VOXSTRATA_VIEWER_SITE_VOXEL_STORE'
 /** The walls of the block of the vessel tree example. */
 const VESSELS_WALLS = ['A_terminal', 'P_terminal', 'V_terminal', 'block']
 /** The time (s) the vessel tree example's page opens its store at. */
@@ -103,10 +98,10 @@ test.beforeAll(async () => {
   test.setTimeout(3 * BUNDLE_MS + 60_000)
   dir = await mkdtemp(join(tmpdir(), 'voxstrata-viewer-site-'))
   site = join(dir, 'pages/voxstrata-viewer')
-  await bundle(site, 'app', [`example=${storeOf(SITE2D_STORE_ENV, 'fem-2d-lobule')}`], BUNDLE_MS)
-  await bundle(site, 'app3d', [`example=${storeOf(SITE3D_STORE_ENV, 'fem-3d-lobule')}`], BUNDLE_MS)
-  await bundle(site, 'vessels', [`example=${storeOf(VESSELS_STORE_ENV, 'fem-vessels')}`], BUNDLE_MS)
-  await bundle(site, 'voxel', [`example=${storeOf(VOXEL_STORE_ENV, 'voxel-vessels')}`], BUNDLE_MS)
+  await bundle(site, 'app', [`example=${storeOf('app', 'fem-2d-lobule')}`], BUNDLE_MS)
+  await bundle(site, 'app3d', [`example=${storeOf('app3d', 'fem-3d-lobule')}`], BUNDLE_MS)
+  await bundle(site, 'vessels', [`example=${storeOf('vessels', 'fem-vessels')}`], BUNDLE_MS)
+  await bundle(site, 'voxel', [`example=${storeOf('voxel', 'voxel-vessels')}`], BUNDLE_MS)
   const grid = fixtureGrid()
   await writeFixtureResult(join(site, 'stores/other'), {
     ...grid,
