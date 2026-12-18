@@ -11,7 +11,7 @@ import { defineConfig } from 'vitest/config'
 // run's result/4 store in memory, `src/live/result4-writer.ts`, as `dist/voxstrata-live-store.js`
 // (the lobule demo's worker imports it, its exports kept): stable names, which the pages of the
 // docs load (the chunks they import carry a hash), with the styles inside;
-// scripts/wasm/bundle.sh places it beside the live page. The viewer opens the stores of the finite
+// scripts/bundle.sh places it beside the live page. The viewer opens the stores of the finite
 // elements and of the voxel engine alike. Its URLs are relative to the module (`base: './'`),
 // wherever a page loads it from. The largest chunks are the codecs of numcodecs with their
 // WebAssembly (zstd, blosc), which load only when a store or slide needs them. The CSS stays as

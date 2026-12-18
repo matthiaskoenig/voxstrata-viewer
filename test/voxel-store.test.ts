@@ -684,7 +684,7 @@ describe('voxel store', () => {
     await expect(refused).rejects.not.toThrow(/voxel\.html/)
   })
 
-  // the reference run at 200 um (docs/viewer.md, "The reference runs"), where the perf gates find
+  // the reference run at 200 um (docs/index.md, "The reference runs"), where the perf gates find
   // it: VOXSTRATA_VOXEL_STORE, else the workstation's copy
   const REAL =
     process.env.VOXSTRATA_VOXEL_STORE ??

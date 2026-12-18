@@ -1,6 +1,6 @@
-/* The viewer's pages of the site (docs/viewer/app, docs/viewer/app3d, docs/viewer/vessels,
-   docs/viewer/voxel and the live page docs/demo/lobule): the surface, the header and the place of
-   the viewer, in the viewer's tokens (viewer/src/theme.css). */
+/* The viewer's pages of the site (docs/showcase/app, app3d, vessels and voxel, and the live pages
+   docs/showcase/lobule and hcc): the surface, the header and the place of the viewer, in the
+   viewer's tokens (src/theme.css). */
 :root {
   color-scheme: light dark;
   --bg: light-dark(rgb(255 255 255), rgb(20 23 28));
@@ -43,7 +43,7 @@ voxstrata-viewer:not(:defined) .fallback { animation: appear 0s 3s both; }
   body { height: auto; }
 }
 /* The viewer's mark before the page's name: the 16 px drawing of its favicon, on whole pixels, in
-   the identity's colours (docs/assets/brand) for the page's scheme. */
+   the identity's colours (the viewer's icons, public/) for the page's scheme. */
 h1 .mark {
   display: inline-block;
   margin-right: 2px;

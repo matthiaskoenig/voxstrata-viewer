@@ -1,31 +1,45 @@
 # Viewer
 
-[Open the viewer](viewer/app/index.html){ .md-button .md-button--primary }
-[Open your result](viewer/app/index.html?open=1){ .md-button }
-[Open the 3D example](viewer/app3d/index.html){ .md-button }
-[Open the vessel tree example](viewer/vessels/index.html){ .md-button }
-[Open the voxel example](viewer/voxel/index.html){ .md-button }
+<script>
+  // `voxstrata serve` prints this page's address with its own, `?store=<url>#token=<t>`: the
+  // viewer's page opens it, with the hash, which no request sends to a server
+  if (new URLSearchParams(location.search).has("store")) {
+    location.replace("showcase/app/" + location.search + location.hash);
+  }
+</script>
+
+[Open the viewer](showcase/app/index.html){ .md-button .md-button--primary }
+[Open your result](showcase/app/index.html?open=1){ .md-button }
+[Open the 3D example](showcase/app3d/index.html){ .md-button }
+[Open the vessel tree example](showcase/vessels/index.html){ .md-button }
+[Open the voxel example](showcase/voxel/index.html){ .md-button }
 { .button-row }
 
-The viewer (`viewer/`) shows the results of voxstrata in the browser: the fields and cell values of
-a `result/4` store ([Contracts](contracts.md#result4)) on the mesh over time, and, for a scene made
-from a slide, the slide under the mesh. A 3D result it shows in 3D, cut by an axis-aligned plane
-([The 3D view](#the-3d-view)), or on a slice by that plane ([3D results](#3d-results)). The same
-viewer shows a run in the browser as it is
-computed: the [lobule demo](demo.md) is the viewer in live mode. It draws with WebGPU, and it
-loads only what it shows: one output time of one field is one chunk of the store.
+The viewer shows the results of [voxstrata](https://matthiaskoenig.github.io/voxstrata/) in the
+browser: the fields and cell values of
+a `result/4` store ([Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) on
+the mesh over time, and, for a scene made from a slide, the slide under the mesh. A 3D result it
+shows in 3D, cut by an axis-aligned plane ([The 3D view](#the-3d-view)), or on a slice by that plane
+([3D results](#3d-results)). The same viewer shows a run in the browser as it is
+computed: the [lobule demo](showcase/lobule-demo.md) is the viewer in live mode. It draws with
+WebGPU, and it loads only what it shows: one output time of one field is one chunk of the store.
+
+The studies and scripts these pages name by a path such as `testdata/studies/...` or
+`scripts/examples/...` are those of the simulator's repository,
+[matthiaskoenig/voxstrata](https://github.com/matthiaskoenig/voxstrata). The other paths are of
+this repository.
 
 ## The example
 
 The viewer's page opens an example: the SPT study on the default lobule
 (`testdata/studies/lobules/viewer_example.study.json`, that of `spt_1h.study.json` for 30 min with
-an output every minute, [Example studies](examples.md)), the fields S and P and the cell values of
-the SPT model in each of the 5,902 elements at 31 output times. It opens on S and P at 16 min,
-when S has filled the lobule from the portal veins and P, made by the cells, rises towards the
-central vein. The site's build in CI runs it with the native voxstrata and publishes its store
-beside the page, `viewer/app/example/result.zarr` (about 15 MB, of which the first view loads 190
-kB: the mesh, S and P at the time shown, and their range over all times from the extents);
-nothing of it is in the repository.
+an output every minute, [Example studies](https://matthiaskoenig.github.io/voxstrata/examples/)),
+the fields S and P and the cell values of the SPT model in each of the 5,902 elements at 31 output
+times. It opens on S and P at 16 min, when S has filled the lobule from the portal veins and P, made
+by the cells, rises towards the central vein. The site's build in CI runs it with the native
+voxstrata and publishes its store beside the page, `showcase/app/example/result.zarr` (about 15 MB,
+of which the first view loads 190 kB: the mesh, S and P at the time shown, and their range over all
+times from the extents); nothing of it is in the repository.
 
 The page's element names that view, and a link to the page with [URL
 parameters](#url-parameters) shows another one of the example:
@@ -44,54 +58,57 @@ parameters](#url-parameters) shows another one of the example:
 The example's perfusion is drawn over it: its pressure lines and flow arrows
 ([Pressure lines and flow arrows](#pressure-lines-and-flow-arrows)).
 
-- [`viewer/app/?time=60&vars=S`](viewer/app/index.html?time=60&vars=S): S after one minute, still
-  coming in from the portal veins;
-- [`viewer/app/?time=1800&vars=P,protein`](viewer/app/index.html?time=1800&vars=P,protein): P
+- [`showcase/app/?time=60&vars=S`](showcase/app/index.html?time=60&vars=S): S after one minute,
+  still coming in from the portal veins;
+- [`showcase/app/?time=1800&vars=P,protein`](showcase/app/index.html?time=1800&vars=P,protein): P
   and the zonated CYP2E1 of the cells at the end.
 
 ## The 3D example
 
-[The viewer's page of the 3D example](viewer/app3d/index.html) (`viewer/app3d/`) opens the same
+[The viewer's page of the 3D example](showcase/app3d/index.html) (`showcase/app3d/`) opens the same
 study on a 3D lobule (`testdata/studies/lobules3d/viewer_example.study.json`, one lobule 300 um
-high in 130,505 tetrahedra, [Example studies](examples.md#3d-lobules)), 30 min with an output
+high in 130,505 tetrahedra, [Example
+studies](https://matthiaskoenig.github.io/voxstrata/examples/#3d-lobules)), 30 min with an output
 every 2 min: the fields S and P and the cell values of the SPT model at 16 output times, shown in
 the 3D view ([The 3D view](#the-3d-view)), the lobule cut across z at mid-height, z = 150 um, on S
 and P at 16 min as the 2D example; the 2D slice of that plane ([3D results](#3d-results)) is one
-click away. The site's build in CI runs it with the native voxstrata on 2 processes of 2
-threads against the debug-checked PETSc of CI (3.7 min on 4 CPUs of a workstation, 2.2 min with
-the optimized dependencies of [The native 3D examples](results/2026-12-lobule-3d-examples.md); at
-most 20 min on the runner) and publishes its store beside the page,
-`viewer/app3d/example/result.zarr` (about 157 MB, at most 200 MB, most of it the cell values; the
-first view loads 2.7 MB: the mesh, S and P at the time shown, and their range over all times from
-the extents). Its element is that of the 2D page with `view="3d"`, and its links take the slice,
-the view and its camera as well:
+click away. The site's build in CI runs it with the native voxstrata on 2 processes of 2 threads
+against the debug-checked PETSc of CI (3.7 min on 4 CPUs of a workstation, 2.2 min with the
+optimized dependencies of [The native 3D
+examples](https://matthiaskoenig.github.io/voxstrata/results/2026-12-lobule-3d-examples/); at most
+20 min on the runner) and publishes its store beside the page, `showcase/app3d/example/result.zarr`
+(about 157 MB, at most 200 MB, most of it the cell values; the first view loads 2.7 MB: the mesh, S
+and P at the time shown, and their range over all times from the extents). Its element is that of
+the 2D page with `view="3d"`, and its links take the slice, the view and its camera as well:
 
-- [`viewer/app3d/?slice=x:0&side=above&time=960&vars=P&cam=...`][app3d-cut]: P in the half of
+- [`showcase/app3d/?slice=x:0&side=above&time=960&vars=P&cam=...`][app3d-cut]: P in the half of
   the lobule at x > 0, seen onto its cut at x = 0 through the central vein, from the portal walls
   to the central wall over the whole height;
-- [`viewer/app3d/?view=2d&slice=x:0&time=960&vars=P`][app3d-slice]: the same plane as the 2D
+- [`showcase/app3d/?view=2d&slice=x:0&time=960&vars=P`][app3d-slice]: the same plane as the 2D
   slice;
-- [`viewer/app3d/?view=2d&slice=y:0&time=1800&vars=protein`][app3d-protein]: the zonated CYP2E1
+- [`showcase/app3d/?view=2d&slice=y:0&time=1800&vars=protein`][app3d-protein]: the zonated CYP2E1
   of the cells on the slice y = 0, from 0.1 at the border of the lobule to 1 at the central vein.
 
-[app3d-cut]: viewer/app3d/index.html?slice=x:0&side=above&time=960&vars=P&cam=100,0,150,-150,30,1300
-[app3d-slice]: viewer/app3d/index.html?view=2d&slice=x:0&time=960&vars=P
-[app3d-protein]: viewer/app3d/index.html?view=2d&slice=y:0&time=1800&vars=protein
+[app3d-cut]: showcase/app3d/index.html?slice=x:0&side=above&time=960&vars=P&cam=100,0,150,-150,30,1300
+[app3d-slice]: showcase/app3d/index.html?view=2d&slice=x:0&time=960&vars=P
+[app3d-protein]: showcase/app3d/index.html?view=2d&slice=y:0&time=1800&vars=protein
 
 ## The vessel tree example
 
-[The viewer's page of the vessel tree example](viewer/vessels/index.html) (`viewer/vessels/`) opens
-the gadoxetate study of the vessel trees (`testdata/studies/vessels/vessels_10_ged.study.json`,
-[Example studies](examples.md#gadoxetate-through-the-tissue)): a block of liver tissue of 100 x 100
-x 20 mm in 553,482 tetrahedra, fed by the 33 terminals of an arterial, a portal and a draining
-vessel tree, each a bead of radius 1.2 to 1.8 mm whose surface carries the terminal tag of its tree
-(`A_terminal`, `P_terminal`, `V_terminal`; the faces of the block are `block`). It shows the field
-ged (the gadoxetate of the blood space, mM) and the cell values of the liver model at 7 output times
-over 300 s. The page opens in the 3D view on the MRI signal SI of the cells at 300 s, the block cut
-across z at 10,500 um, a plane through 12 of the beads: they are cavities in the tissue, their walls
-tinted in the colour of their tree (arterial red, portal violet, venous blue; the block's faces
-green), and the signal is highest around the arterial and portal beads, where the hepatocytes have
-taken up the most, and lower towards the draining ones.
+[The viewer's page of the vessel tree example](showcase/vessels/index.html) (`showcase/vessels/`)
+opens the gadoxetate study of the vessel trees
+(`testdata/studies/vessels/vessels_10_ged.study.json`, [Example
+studies](https://matthiaskoenig.github.io/voxstrata/examples/#gadoxetate-through-the-tissue)): a
+block of liver tissue of 100 x 100 x 20 mm in 553,482 tetrahedra, fed by the 33 terminals of an
+arterial, a portal and a draining vessel tree, each a bead of radius 1.2 to 1.8 mm whose surface
+carries the terminal tag of its tree (`A_terminal`, `P_terminal`, `V_terminal`; the faces of the
+block are `block`). It shows the field ged (the gadoxetate of the blood space, mM) and the cell
+values of the liver model at 7 output times over 300 s. The page opens in the 3D view on the MRI
+signal SI of the cells at 300 s, the block cut across z at 10,500 um, a plane through 12 of the
+beads: they are cavities in the tissue, their walls tinted in the colour of their tree (arterial
+red, portal violet, venous blue; the block's faces green), and the signal is highest around the
+arterial and portal beads, where the hepatocytes have taken up the most, and lower towards the
+draining ones.
 
 The run is about 5 min on 16 processes of a large machine and would be about an hour on a runner
 of CI, so the site does not run it: `scripts/examples/vessels_ged.sh` makes the store once and a
@@ -99,7 +116,7 @@ maintainer publishes it as the asset of a prerelease of voxstrata
 (`example-vessels-ged-<short sha>`, data only, its notes naming the study, the commit, the command
 and the sha256). The site's build downloads that asset, checks it against the sha256 pinned in
 `.github/workflows/docs.yml` (a mismatch fails the build) and publishes the store beside the page,
-`viewer/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB; at most 200 MB).
+`showcase/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB; at most 200 MB).
 The viewer loads the mesh, SI at the time shown and its range over all times from the extents,
 with flow data for the enabled pressure lines. A new store is a new release and a new pin.
 
@@ -112,20 +129,24 @@ libclang, see the [README](https://github.com/matthiaskoenig/voxstrata#requireme
 `gh release create` command of the prerelease `example-vessels-ged-<short sha>` and the
 `VESSELS_URL` and `VESSELS_SHA256` to pin in `.github/workflows/docs.yml`; the paragraph below,
 the commands of [Building it locally](#building-it-locally) and the one of
-[Example studies](examples.md#gadoxetate-through-the-tissue) then name the new commit and release.
-The old releases stay: the site of an older commit still downloads its own.
+[Example
+studies](https://matthiaskoenig.github.io/voxstrata/examples/#gadoxetate-through-the-tissue) then
+name the new commit and release. The old releases stay: the site of an older commit still downloads
+its own.
 
 The current vessel dataset is generated with voxstrata 0.2.0-rc.2 at commit `624d00c69174` and
-sbmlsim-core 0.92.1. Its [data release](https://github.com/matthiaskoenig/voxstrata/releases/tag/example-vessels-ged-624d00c)
+sbmlsim-core 0.92.1. Its [data
+release](https://github.com/matthiaskoenig/voxstrata/releases/tag/example-vessels-ged-624d00c)
 records the full 300 s run, validation and checksum. Its values are bit-identical to those of the
 dataset of `2da6eb92eb98` (sbmlsim-core 0.91.1), of `bbcb31bdc528` (sbmlsim-core 0.91.0) and of a
 run at `c9b314fc` with sbmlsim-core 0.88.0; its files differ in `run/zarr.json` only. From the
 dataset of `8e8dbc00eef5` (sbmlsim-core 0.88.0) they differ by voxstrata's own changes since then,
-its own partitioner (#109) giving the 16 processes another partition: SI by at most 1.5e-3
-relatively at the six output times after the first. That dataset differed from the one of sbmlsim-core 0.87.0 (`8293b4878a64`) in the last
-bits only, from the mathlib of the native cell model since sbmlsim-core 0.88.0, and the datasets
-before it were bit-identical back to sbmlsim-core 0.74.0. The store's `run` group also records the
-simulator commit, model-engine version and solver settings. Its element:
+its own partitioner (matthiaskoenig/voxstrata#109) giving the 16 processes another partition: SI by
+at most 1.5e-3 relatively at the six output times after the first. That dataset differed from the
+one of sbmlsim-core 0.87.0 (`8293b4878a64`) in the last bits only, from the mathlib of the native
+cell model since sbmlsim-core 0.88.0, and the datasets before it were bit-identical back to
+sbmlsim-core 0.74.0. The store's `run` group also records the simulator commit, model-engine version
+and solver settings. Its element:
 
 ```html
 <voxstrata-viewer
@@ -140,21 +161,22 @@ simulator commit, model-engine version and solver settings. Its element:
 
 It takes the [URL parameters](#url-parameters) of the other pages:
 
-- [`viewer/vessels/?cam=14000,16000,10500,-45,50,60000`][vessels-close]: closer, on the beads
+- [`showcase/vessels/?cam=14000,16000,10500,-45,50,60000`][vessels-close]: closer, on the beads
   near a corner of the block, cavities in the cut whose walls are tinted by their tree;
-- [`viewer/vessels/?time=60&vars=ged,SI`][vessels-60]: the field ged beside SI at 60 s, the blood
+- [`showcase/vessels/?time=60&vars=ged,SI`][vessels-60]: the field ged beside SI at 60 s, the blood
   drawn down between the terminals, where the hepatocytes have taken it up, while the signal
   still rises;
-- [`viewer/vessels/?view=2d&slice=y:50000&vars=SI`][vessels-slice]: SI on the slice y = 50 mm, the
-  plane of the figures of [Example studies](examples.md#gadoxetate-through-the-tissue).
+- [`showcase/vessels/?view=2d&slice=y:50000&vars=SI`][vessels-slice]: SI on the slice y = 50 mm, the
+  plane of the figures of [Example
+  studies](https://matthiaskoenig.github.io/voxstrata/examples/#gadoxetate-through-the-tissue).
 
-[vessels-close]: viewer/vessels/index.html?cam=14000,16000,10500,-45,50,60000
-[vessels-60]: viewer/vessels/index.html?time=60&vars=ged,SI
-[vessels-slice]: viewer/vessels/index.html?view=2d&slice=y:50000&vars=SI
+[vessels-close]: showcase/vessels/index.html?cam=14000,16000,10500,-45,50,60000
+[vessels-60]: showcase/vessels/index.html?time=60&vars=ged,SI
+[vessels-slice]: showcase/vessels/index.html?view=2d&slice=y:50000&vars=SI
 
 ## Open a voxel result and show vectors
 
-1. [Open your result](viewer/app/index.html?open=1) in a browser with WebGPU.
+1. [Open your result](showcase/app/index.html?open=1) in a browser with WebGPU.
    In Chrome or Edge, choose **Open folder** and select the run's **result.zarr**
    directory. Keep its subdirectories together. The viewer reads the files locally.
 2. Select a scalar image in **Variables**. For example, `cells.f_voxel_sensitive`
@@ -162,10 +184,11 @@ It takes the [URL parameters](#url-parameters) of the other pages:
    places another image beside it at the same time and slice.
 3. Choose **Vectors** independently of the scalar image. **Fluid velocity** shows
    the steady Darcy velocity in µm/s. In a constant bath or an equal-pressure
-   channel it is zero, so a message replaces the arrows. A field such as **lenvatinib flux** shows the instantaneous transport
-   of that substance in mM µm/s, including advection in a pressure channel. To save these vectors, include
-   `"voxel": {"fluxes":["lenvatinib"]}` in its study. See
-   [Avascular flux images](methods/voxel/transport.md#avascular-flux-images).
+   channel it is zero, so a message replaces the arrows. A field such as **lenvatinib flux** shows
+   the instantaneous transport of that substance in mM µm/s, including advection in a pressure
+   channel. To save these vectors, include `"voxel": {"fluxes":["lenvatinib"]}` in its study. See
+   [Avascular flux
+   images](https://matthiaskoenig.github.io/voxstrata/methods/voxel/transport/#avascular-flux-images).
 4. In **2D** the arrows show the direction and relative magnitude in the slice.
    In **3D** the lines follow the instantaneous vectors from the slice plane.
    Colour shows the full magnitude on a log scale. Each vector field keeps one
@@ -195,11 +218,12 @@ fluid instead. Local folder access stays in that browser session.
 ## A store on object storage
 
 A result store in a bucket of S3-compatible object storage (AWS S3, Cloudflare R2) opens by
-its URL like any other store: paste `https://<bucket>.s3.<region>.amazonaws.com/<prefix>/result.zarr`
-(or the bucket's public R2 address) in **Result URL**, or open the viewer with `?result=<URL>`.
-`?store=<URL>` opens a store by its URL too, but it is meant for the root of a `voxstrata serve`,
-whose stores it lists; a bucket has no such list. The viewer reads the store with explicit byte
-ranges (`Range: bytes=<first>-<last>`) and sends no `Authorization` header to the bucket.
+its URL like any other store: paste
+`https://<bucket>.s3.<region>.amazonaws.com/<prefix>/result.zarr` (or the bucket's public R2
+address) in **Result URL**, or open the viewer with `?result=<URL>`. `?store=<URL>` opens a store by
+its URL too, but it is meant for the root of a `voxstrata serve`, whose stores it lists; a bucket
+has no such list. The viewer reads the store with explicit byte ranges (`Range:
+bytes=<first>-<last>`) and sends no `Authorization` header to the bucket.
 
 Two things need setting on the bucket. First, anonymous read. On S3 a bucket policy allows
 `s3:GetObject` on the store's prefix to everyone, and S3 Block Public Access must allow such a
@@ -275,12 +299,11 @@ reload. Where the connection drops, the page connects again and reads the lists 
 that is no `voxstrata serve` (a static host, a server that refuses the page) is said once, with
 the form that opens a store by its URL.
 
-The address the server prints opens the viewer's own site,
-`matthiaskoenig.github.io/voxstrata-viewer/`, which is not published yet. Until it is, the viewer
-page of this documentation's site opens the server the same way, with the server's address and the
-token of the printed address:
-`https://matthiaskoenig.github.io/voxstrata/viewer/app/?store=http://127.0.0.1:8787/#token=...`.
-Both pages are of the origin `https://matthiaskoenig.github.io`, which `--cors` allows.
+The address the server prints opens this site, `https://matthiaskoenig.github.io/voxstrata-viewer/`,
+with the server's address and the token: `?store=http://127.0.0.1:8787/#token=...`. The site's
+first page passes them on to the viewer's page, which opens the server the same way at
+`https://matthiaskoenig.github.io/voxstrata-viewer/showcase/app/?store=http://127.0.0.1:8787/#token=...`.
+The page is of the origin `https://matthiaskoenig.github.io`, which `--cors` allows.
 
 The token in the address is kept for the browser tab and leaves the address bar. Without it, or
 with a token the server refuses, the page asks for the token once, naming the server. A store
@@ -288,10 +311,10 @@ opened in a new tab (a middle-click on its name) asks for the token again: the t
 one tab only.
 
 A store's URL can have a scheme other than `http:` and `https:` where a reader is registered for it
-(`registerReader` in `viewer/src/source/readers.ts`), for a brick service or object storage. The
+(`registerReader` in `src/source/readers.ts`), for a brick service or object storage. The
 reader gets the viewer's own fetch. The token of `voxstrata serve` is for its http(s) origins
 only: a registered scheme authenticates itself. The decode workers are sent the URL as a string
-and resolve it themselves, so the registration goes in `viewer/src/source/schemes.ts`, which the
+and resolve it themselves, so the registration goes in `src/source/schemes.ts`, which the
 module every store is read through (`location.ts`) imports, on the page, in the embedded element
 and in every worker.
 
@@ -310,11 +333,10 @@ a token or an origin it does not accept. A run going has a **Stop** button. A st
 its store with the output times it wrote, and the viewer opened on that store says the run was
 stopped. A run that outlived a restart of the server is listed `running`, and **Stop** stops it.
 
-For the tests, `viewer/scripts/replay-serve.ts` serves golden stores as runs that are going,
+For the tests, `scripts/replay-serve.ts` serves golden stores as runs that are going,
 without the Rust binary, with the same routes, events and access rules:
 
 ```bash
-cd viewer
 node --experimental-strip-types scripts/replay-serve.ts \
   --store node_modules/@voxstrata/contract/golden/fem-2d-lobule \
   --step-ms 1000 --runs --cors http://127.0.0.1:5173
@@ -438,36 +460,37 @@ workers, off the page's thread.
 
 A voxel store with tags (its image `tags/`: a bead run's `A_terminal`, `P_terminal` and
 `V_terminal`, a lobule's portal and central walls and its outer cut, named by its scene's tags,
-[Tags](methods/voxel/store.md#tags)) offers each tag in the **Lines** bar as a mesh's, a box with
-its swatch, all on at first. A tag is outlined in a mesh's outline: a line 2 CSS px wide in the
-tag's colour over a dark halo 4 CSS px wide (`tagStyles` of `src/gpu/style.ts`, the values both
-viewers read), centred on a border between two voxels of the plane, antialiased (it keeps its width
-as the view pans, at every phase of the pixels), round where borders meet, and on the grid's side,
-past which nothing is drawn, wholly inside it. Where it is drawn follows the tag's kind, which the
-store gives (`tag_kinds`). A region tag (a bead) is outlined on the border of its set, where a voxel
-carries it and its neighbour does not. A boundary tag (a lobule's walls and outer cut) is outlined
-where the finite elements draw it, on the boundary of the field: where the store's domain ends (its
-image `domain/`, the voxels the run's field covers, [Domain](methods/voxel/store.md#domain)), one of
-the two voxels in it and the other not (or past the grid's side), the tag taken from the voxel on
-its own side, as its kind says (`boundary_outside`, a vein's wall, from the voxel outside the
-domain; `boundary_inside`, the outer cut, from the voxel inside it), the outer voxel's first (a
-vein's wall is its vein's, not the outer cut's beside it); a coarse voxel inside the domain whose
-block holds some of a vein (its bits the OR of the block's) gives no wall beside empty space, where
-the border is the cut's. So the outer cut, a layer of tissue voxels one voxel thick, is one line on
-the side where the tissue ends, not two, and a portal vein cut by the lobule's border is outlined
-only where it meets the tissue, as the finite elements' walls are. The domain is the same for every
-panel, so the walls and the cut are drawn alike on every image, the `pressure` (which holds a value
-in a vein too), the `tissue_fraction` and an MRI signal (which hold one past the tissue too) as the
-fields; the viewer reads the tags' and the domain's chunks into one brick (with the lumens' bits the
-cutaway reads), so that both are always held at one level, whatever the panel draws. The colours and
-names are those of a mesh's tags (`portal_wall` the portal veins' salmon, shown as `portal wall`); a
-tag of another name takes the colour its name asks for, unless another such tag before it by name
-asks for the same, when it takes the next free one, so that a finite element and a voxel run of one
-scene outline their tags alike unless one of them has such a pair. The outlines lie on the 2D slice
-(over the voxels' edges) and on the cutaway's faces (over a lumen's grey, at the face's depth); in
-the volume and iso views the boxes are disabled and say why. Two voxels are compared at one level:
-where one is held only at a coarser level (still to come, or left out by the GPU budget), the other
-is taken at that level too, and the domain at that level (a coarse voxel in it where a voxel of its
+[Tags](https://matthiaskoenig.github.io/voxstrata/methods/voxel/store/#tags)) offers each tag in the
+**Lines** bar as a mesh's, a box with its swatch, all on at first. A tag is outlined in a mesh's
+outline: a line 2 CSS px wide in the tag's colour over a dark halo 4 CSS px wide (`tagStyles` of
+`src/gpu/style.ts`, the values both viewers read), centred on a border between two voxels of the
+plane, antialiased (it keeps its width as the view pans, at every phase of the pixels), round where
+borders meet, and on the grid's side, past which nothing is drawn, wholly inside it. Where it is
+drawn follows the tag's kind, which the store gives (`tag_kinds`). A region tag (a bead) is outlined
+on the border of its set, where a voxel carries it and its neighbour does not. A boundary tag (a
+lobule's walls and outer cut) is outlined where the finite elements draw it, on the boundary of the
+field: where the store's domain ends (its image `domain/`, the voxels the run's field covers,
+[Domain](https://matthiaskoenig.github.io/voxstrata/methods/voxel/store/#domain)), one of the two
+voxels in it and the other not (or past the grid's side), the tag taken from the voxel on its own
+side, as its kind says (`boundary_outside`, a vein's wall, from the voxel outside the domain;
+`boundary_inside`, the outer cut, from the voxel inside it), the outer voxel's first (a vein's wall
+is its vein's, not the outer cut's beside it); a coarse voxel inside the domain whose block holds
+some of a vein (its bits the OR of the block's) gives no wall beside empty space, where the border
+is the cut's. So the outer cut, a layer of tissue voxels one voxel thick, is one line on the side
+where the tissue ends, not two, and a portal vein cut by the lobule's border is outlined only where
+it meets the tissue, as the finite elements' walls are. The domain is the same for every panel, so
+the walls and the cut are drawn alike on every image, the `pressure` (which holds a value in a vein
+too), the `tissue_fraction` and an MRI signal (which hold one past the tissue too) as the fields;
+the viewer reads the tags' and the domain's chunks into one brick (with the lumens' bits the cutaway
+reads), so that both are always held at one level, whatever the panel draws. The colours and names
+are those of a mesh's tags (`portal_wall` the portal veins' salmon, shown as `portal wall`); a tag
+of another name takes the colour its name asks for, unless another such tag before it by name asks
+for the same, when it takes the next free one, so that a finite element and a voxel run of one scene
+outline their tags alike unless one of them has such a pair. The outlines lie on the 2D slice (over
+the voxels' edges) and on the cutaway's faces (over a lumen's grey, at the face's depth); in the
+volume and iso views the boxes are disabled and say why. Two voxels are compared at one level: where
+one is held only at a coarser level (still to come, or left out by the GPU budget), the other is
+taken at that level too, and the domain at that level (a coarse voxel in it where a voxel of its
 block is, as its values are), so that a boundary drawn from a coarse level lies where the coarse
 picture's values end; a voxel past the grid's side stays outside at every level. The outlines are
 drawn from the level the slice draws where its voxels are at least 1.25 device px across (half the
@@ -489,11 +512,11 @@ the outlines and the cutaway read it, always the tags and the domain at one leve
 level ranks with the images and its finer levels below every brick the panels draw now: under the
 GPU budget the mask is drawn coarser, at worst from its coarsest level, so that the outlines and the
 lumens never vanish (the note over the panels names the tag outlines or the lumens it holds in part,
-drawn coarser, or not drawn in places where even that level is left out), and it
-never makes an image coarser but for that level's few bricks. A store whose voxels without a value
-can be no lumen (no lumen fraction above 0 and no bead, as a bath's) loads no mask for its cutaway.
+drawn coarser, or not drawn in places where even that level is left out), and it never makes an
+image coarser but for that level's few bricks. A store whose voxels without a value can be no lumen
+(no lumen fraction above 0 and no bead, as a bath's) loads no mask for its cutaway.
 
-The site's [voxel example](viewer/voxel/index.html) (`docs/viewer/voxel/index.html`) is the one
+The site's [voxel example](showcase/voxel/index.html) (`docs/showcase/voxel/index.html`) is the one
 viewer, `<voxstrata-viewer result="example/result.zarr" budget="128" view="3d" mode="volume"
 vars="ged">`, on the [run on the site](#the-run-on-the-site) of the hepatobiliary trees study
 (`testdata/studies/voxels/vessels_10_ged_trees_bile.study.json`, set 10 at 1000 um over its first
@@ -505,7 +528,7 @@ other parameters are those of every viewer's page ([URL parameters](#url-paramet
 A voxel store opens from a URL (`?result=`, or **Result URL** in the viewer's form; the server
 must answer byte ranges, as the chunks of a sharded store are read as ranges of its shards) or
 from a local folder (**Open folder**, Chrome and Edge), so that a store of many gigabytes opens
-without a server. `node scripts/serve.ts <directory> <port>` (in `viewer/`) serves a directory
+without a server. `node scripts/serve.ts <directory> <port>` serves a directory
 with ranges. A host may gzip its files, as GitHub Pages does: the viewer reads a shard's index by
 a suffix range (`bytes=-n`), never by the length a `HEAD` reports, which is the gzipped one there.
 A suffix range is no simple header of CORS, so a server of another origin than the viewer's page
@@ -555,23 +578,24 @@ What each control does on a voxel store:
   as above; a probe's read in flight gives way to the newest point the pointer rests on.
 
 A store says how it came about
-([The record of a run](methods/voxel/store.md#the-record-of-a-run)). **About this run** opens its
-record in sections: the inputs (the study, the scene, the vessel set and the cell model, each with
-its size and SHA-256; each one the store keeps under `inputs/` downloads), the voxels and their
-levels, the composition (the tissue's, the blood's and the bile's volumes, each vessel tree's
-pieces, terminals, roots and lumen), the run (when, how long, the command line, threads,
-processes, the device and the precision asked for and used), its runtimes (the wall time of each
-phase and field, the memory at its peak), the engine (version, commit, build), the machine (each
-GPU by its index in the run's process and the physical card's PCI bus id and UUID) and the
-settings, the study as the run loaded it (`study.resolved.json`, also downloadable). The `i`
-beside a panel's image opens the image's description
-([The description of an image](methods/voxel/store.md#the-description-of-an-image)): its name,
-units and kind, what it shows, and its derivation: the method, the level it is made at, its inputs
-and its parameters with their values, units and sources, each source once, numbered, a DOI a link.
-The legend's units are the description's. A store written before the engine recorded its runs
-says "Not recorded" in both places; a record which could not be read says why instead; a section of
-the record not of its contract's shape (a damaged store) says so alone, and a download that fails
-says why beside its link.
+([The record of a
+run](https://matthiaskoenig.github.io/voxstrata/methods/voxel/store/#the-record-of-a-run)). **About
+this run** opens its record in sections: the inputs (the study, the scene, the vessel set and the
+cell model, each with its size and SHA-256; each one the store keeps under `inputs/` downloads), the
+voxels and their levels, the composition (the tissue's, the blood's and the bile's volumes, each
+vessel tree's pieces, terminals, roots and lumen), the run (when, how long, the command line,
+threads, processes, the device and the precision asked for and used), its runtimes (the wall time of
+each phase and field, the memory at its peak), the engine (version, commit, build), the machine
+(each GPU by its index in the run's process and the physical card's PCI bus id and UUID) and the
+settings, the study as the run loaded it (`study.resolved.json`, also downloadable). The `i` beside
+a panel's image opens the image's description ([The description of an
+image](https://matthiaskoenig.github.io/voxstrata/methods/voxel/store/#the-description-of-an-image)):
+its name, units and kind, what it shows, and its derivation: the method, the level it is made at,
+its inputs and its parameters with their values, units and sources, each source once, numbered, a
+DOI a link. The legend's units are the description's. A store written before the engine recorded its
+runs says "Not recorded" in both places; a record which could not be read says why instead; a
+section of the record not of its contract's shape (a damaged store) says so alone, and a download
+that fails says why beside its link.
 
 Playing loads the next times ahead (a second's worth, up to eight) at the level the speed allows:
 the finest at which a time's bricks arrive within a step at the rate the store has delivered so
@@ -620,21 +644,21 @@ compiled while the stores open. A new time colours them anew without making them
 pieces' colours through a table of the colormap, written to the GPU alone (118 000 tubes of set
 10 000 at 200 um, 576 000 pieces). The view is kept in the URL ([URL parameters](#url-parameters)).
 
-Its timing gates (`viewer/e2e/voxel.perf.ts`, the local `perf` project) open the one viewer's page
+Its timing gates (`e2e/voxel.perf.ts`, the local `perf` project) open the one viewer's page
 on the hepatobiliary runs of set 10 at 200 um, 25 million voxels, and at 100 um, 200 million
 voxels, on this machine's integrated Intel GPU (gen-12lp, Alder Lake), with four panels (the agent
 in blood, cells and bile, and the MRI: `vars=ged,cells.ged,ged_bile,mri`) in two scenes, as every
 panel follows the slice bar: the 2D scene, four z slices at mid-height (`view=2d&slice=z:<mid>`:
 the first picture, a new time, a slice move, playback at 2/s and 10/s), and the 3D scene, four
 volumes clipped by the plane at mid-height (`view=3d&mode=volume`: the first picture, turning, and
-turning again with the clip off, a new time, playback at 2/s); the iso-surfaces in a scene of two iso panels
-(`view=3d&mode=iso&vars=ged,cells.ged`). Each bound holds in each scene it is measured in. The
-first picture counts from the store's opening (the page's `voxstrata:open` mark) to the first frame
-with a brick drawn done on the GPU (`voxel:first-picture`). A new time is gated on the best of
-three new times: the bricks are fetched and decoded on the CPU, which other processes share; the
-gate logs each panel's bricks the atlas left out at each time measured (at the times `bile-200um`
-writes at level 0, 120 and 60, the four panels want more than 256 MiB holds and two of them are
-drawn in part, so the best of three is the time with none left out). The
+turning again with the clip off, a new time, playback at 2/s); the iso-surfaces in a scene of two
+iso panels (`view=3d&mode=iso&vars=ged,cells.ged`). Each bound holds in each scene it is measured
+in. The first picture counts from the store's opening (the page's `voxstrata:open` mark) to the
+first frame with a brick drawn done on the GPU (`voxel:first-picture`). A new time is gated on the
+best of three new times: the bricks are fetched and decoded on the CPU, which other processes share;
+the gate logs each panel's bricks the atlas left out at each time measured (at the times
+`bile-200um` writes at level 0, 120 and 60, the four panels want more than 256 MiB holds and two of
+them are drawn in part, so the best of three is the time with none left out). The
 gates move the view through the viewer element's attributes and read the engine through the
 shell's test hook `window.voxelEngine`. The table gives the median of three runs of the gates
 (2026-12-11, each run started at a load below 16, its GPU shared with the desktop) on
@@ -688,11 +712,12 @@ to the workers, when a major collection of the page's heap came every few frames
 Two gates of this machine's GPU only (not CI, whose GPU is SwiftShader): playback at 2/s of set
 10 000 at 200 um (`bile-set10000-200um`, 118 000 tubes of 576 000 pieces, one volume panel:
 `vars=ged&view=3d&mode=volume`), its longest frame within 80 ms (23 to 26 ms, 25 ms at the median
-of the three runs, the standalone voxel page it replaced 35 to 55 ms: the tubes and the volume drawn again; 80 to 330
-ms before the pieces' colours were written alone). The colours of each time ahead are worked out
-once its lumen values have arrived and the page is idle, so a step's frame only writes them (they
-took 6 to 12 ms of it, and 100 ms and more on a loaded CPU); and two idle iso panels of default values (`view=3d&mode=iso`) at the
-display's rate (their frames' 90th percentile within 20 ms: 16.8 ms).
+of the three runs, the standalone voxel page it replaced 35 to 55 ms: the tubes and the volume drawn
+again; 80 to 330 ms before the pieces' colours were written alone). The colours of each time ahead
+are worked out once its lumen values have arrived and the page is idle, so a step's frame only
+writes them (they took 6 to 12 ms of it, and 100 ms and more on a loaded CPU); and two idle iso
+panels of default values (`view=3d&mode=iso`) at the display's rate (their frames' 90th percentile
+within 20 ms: 16.8 ms).
 
 Flow lines from 256 seeds of 256 steps take 23 ms on the same GPU (the harness's channel, best of
 three; the first trace of a page also compiles its shader, 0.6 s).
@@ -702,7 +727,7 @@ three; the first trace of a page also compiles its shader, 0.6 s).
 The voxel example's page shows the run the site's build makes at each deploy on the CI runner's
 CPU: the bile study at 1000 um over its first 600 s (`scripts/examples/voxel_example_study.py`,
 200 000 voxels, 61 output times, about 30 MB of store), on 2 threads, its timing in its **About
-this run**. `scripts/viewer/bundle.sh` also takes further stores, `<name>=<result.zarr>`, and puts
+this run**. `scripts/bundle.sh` also takes further stores, `<name>=<result.zarr>`, and puts
 each beside the page as `<name>/result.zarr`, where `?result=<name>/result.zarr` opens it.
 
 ### The reference runs
@@ -725,10 +750,10 @@ Three were made on 2026-12-09 from main at `b3d0c88c` on hu-gpu (`--device cuda 
 | `docs-1000um` | The site's own run of the voxel example as `.github/workflows/docs.yml` makes it: the bile study at 1000 um over its first 600 s, 61 output times, the MRI and the images at level 1 (CI runs it on the CPU)               | 200 000 (100 x 100 x 20)     | 35 MB  | 12.3 s     | RTX 4090 | single    |
 
 Four were made on 2026-12-09 and 10 from main at `b3f2aef8` on hu-hpc, the cluster of
-[On a Slurm cluster](slurm.md) (`scripts/slurm/submit.sh run` with 16 CPUs, `--threads 16`): the
-bile study as `bile-200um` has it, its images and times alike, on the vessel sets of 10, 100,
-1000 and 10 000 terminals per tree (`VESSELS`); `bile-100um` again on 2026-12-12 at `308f3c98`,
-after the rename to voxstrata, on an L40S of 48 GB:
+[On a Slurm cluster](https://matthiaskoenig.github.io/voxstrata/slurm/) (`scripts/slurm/submit.sh
+run` with 16 CPUs, `--threads 16`): the bile study as `bile-200um` has it, its images and times
+alike, on the vessel sets of 10, 100, 1000 and 10 000 terminals per tree (`VESSELS`); `bile-100um`
+again on 2026-12-12 at `308f3c98`, after the rename to voxstrata, on an L40S of 48 GB:
 
 | Name                  | What                 | Voxels                          | Store   | Wall time   | GPU             | Precision |
 | --------------------- | -------------------- | ------------------------------- | ------- | ----------- | --------------- | --------- |
@@ -741,9 +766,10 @@ At 100 um the runs need 24.3 to 34.3 GiB of device memory at their peak (set 10 
 than the 24.8 GB an RTX 4090 has free (its early check refuses set 10 at 26.6 GB). Set 10 000 at
 200 um takes as long as set 10 at 100 um with an eighth of the voxels: its transport runs 2038 s
 of 2135 s. Set 10 000 does not run at 100 um today: its 6.7e9 well links exceed the 32-bit index
-of a card's slab, which the approved plan of the scale-up (`docs/superpowers/specs/2026-12-10-voxel-scale-design.md`, #77) removes.
+of a card's slab, which the approved plan of the scale-up removes (the simulator's
+`docs/superpowers/specs/2026-12-10-voxel-scale-design.md`, matthiaskoenig/voxstrata#77).
 
-To open one, serve the directory and the viewer's page, in `viewer/`:
+To open one, serve the directory and the viewer's page:
 
 ```bash
 (
@@ -753,7 +779,8 @@ To open one, serve the directory and the viewer's page, in `viewer/`:
 )
 ```
 
-and open `http://localhost:5173/index.html?result=http://127.0.0.1:8010/bile-200um/result.zarr&view=3d&mode=volume`
+and open
+`http://localhost:5173/index.html?result=http://127.0.0.1:8010/bile-200um/result.zarr&view=3d&mode=volume`
 (or another run's name). **Open folder** opens a store's `result.zarr` without a server.
 
 ## What it shows
@@ -765,10 +792,10 @@ and open `http://localhost:5173/index.html?result=http://127.0.0.1:8010/bile-200
   panel to another variable in place (one variable alone: as a single choice of what is shown),
   the button of a chip removes it (the last one has none), and the **Add** menu adds a panel.
   The first variable is shown at first. A result with a perfusion (its `flow`,
-  [Contracts](contracts.md#result4)) offers its pressure too, in the group **Perfusion**: P1 at
-  the vertices like a field, in Pa, and steady, the same at every time, so that the time bar does
-  not change it; its range is its own, auto (its smallest and largest value) or fixed. It has no
-  time course. A result without a perfusion has no such variable.
+  [Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) offers its pressure
+  too, in the group **Perfusion**: P1 at the vertices like a field, in Pa, and steady, the same at
+  every time, so that the time bar does not change it; its range is its own, auto (its smallest and
+  largest value) or fixed. It has no time course. A result without a perfusion has no such variable.
 - **Panels**: one fills the view; two sit side by side, stacked where the panels' area (the
   viewer's width less the legend column beside it, or its whole width when narrow) is narrower
   than 700 px; three and four form a 2 x 2 grid; more a grid of ceil(sqrt(n)) columns. The
@@ -778,8 +805,9 @@ and open `http://localhost:5173/index.html?result=http://127.0.0.1:8010/bile-200
   cividis, magma, a diverging map (for changes) and grey; the range auto over all written times
   (the default), auto over the time shown, or fixed between two values (entering one fixes it).
   The range over all times is the union of the store's smallest and largest value of each
-  written time (its `extents`, [Contracts](contracts.md#result4)), one read per variable, no
-  frame loaded. **Tissue**, the opacity of the mesh's colours (over a slide too).
+  written time (its `extents`,
+  [Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)), one read per
+  variable, no frame loaded. **Tissue**, the opacity of the mesh's colours (over a slide too).
 - **Log**, the switch beside a legend's colormap, colours by the logarithm of the values: a value
   v of the range [lo, hi] at the place ln(v / lo) / ln(hi / lo) of the colormap, so that each
   decade takes the same share of it, taken per pixel of the values the mesh interpolates (exact
@@ -848,24 +876,24 @@ and open `http://localhost:5173/index.html?result=http://127.0.0.1:8010/bile-200
   (the focus then goes to the next one), **Clear** removes all. A click off the mesh pins nothing
   and says so; to pin a point next to another, zoom in.
 - **Properties, totals and the run** (where the result has them: its `properties`, `totals` and
-  `run`, [Contracts](contracts.md#result4); a live run's come with its mesh, its frames and its
-  end). The fixed properties (the element sizes, the zonation, the coefficients over a map, the
-  permeabilities) are variables of the group **Properties**, named in words (`element volume`,
-  `S diffusion`; in the address by their id, `?vars=mesh.volume`), each with its units, and its
-  description and id under its name in the legend: steady like the pressure, per vertex (P1, like
-  a field) or per cell of the mesh (flat over it), in 2D and 3D, read once with the mesh. Below
-  the time course, the **Totals over time** plot shows the run's totals in the same style, a
-  lane per units with the units by its name and the time shown marked; amounts of substance in
-  mol with an SI prefix per lane (per µm of the lobule's thickness in 2D; their rates per s), as
-  the live page's totals. At first it shows the amounts of the fields; **Choose** lists all in
-  their groups (Amounts, Flows through each boundary tag, Uptake into the cells, Balance), at most
-  8 at once, each with a letter and a colour of its own (apart from the pinned points' numbers
-  and colours) which it keeps while it is shown. The legend under it gives each total's value at
-  the time shown; an entry hovered or focused (Tab) highlights its line, and a line under the
-  legend (and under the choice) says what the total is. **About this run**, a disclosure at the
-  end of the column, lists the study and the scene, the builds of voxstrata (with its commit) and
-  sbmlsim-core, the processes and threads, the partition, the solver's settings and PETSc
-  options, when it started and finished, the wall time of each phase, and the study as run and
+  `run`, [Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4); a live run's
+  come with its mesh, its frames and its end). The fixed properties (the element sizes, the
+  zonation, the coefficients over a map, the permeabilities) are variables of the group
+  **Properties**, named in words (`element volume`, `S diffusion`; in the address by their id,
+  `?vars=mesh.volume`), each with its units, and its description and id under its name in the
+  legend: steady like the pressure, per vertex (P1, like a field) or per cell of the mesh (flat over
+  it), in 2D and 3D, read once with the mesh. Below the time course, the **Totals over time** plot
+  shows the run's totals in the same style, a lane per units with the units by its name and the time
+  shown marked; amounts of substance in mol with an SI prefix per lane (per µm of the lobule's
+  thickness in 2D; their rates per s), as the live page's totals. At first it shows the amounts of
+  the fields; **Choose** lists all in their groups (Amounts, Flows through each boundary tag, Uptake
+  into the cells, Balance), at most 8 at once, each with a letter and a colour of its own (apart
+  from the pinned points' numbers and colours) which it keeps while it is shown. The legend under it
+  gives each total's value at the time shown; an entry hovered or focused (Tab) highlights its line,
+  and a line under the legend (and under the choice) says what the total is. **About this run**, a
+  disclosure at the end of the column, lists the study and the scene, the builds of voxstrata (with
+  its commit) and sbmlsim-core, the processes and threads, the partition, the solver's settings and
+  PETSc options, when it started and finished, the wall time of each phase, and the study as run and
   its scene as JSON. A slide drawn under the mesh is named there too, with the whole of what a
   registered one is (see [Slides](#slides)); that row is the viewer's, not the run's, so it comes
   after the run's own, and a store without the run information has no About panel to carry it.
@@ -873,10 +901,11 @@ and open `http://localhost:5173/index.html?result=http://127.0.0.1:8010/bile-200
   succeeds. A result without these groups shows none of them.
 
 A store which is still being written (`written` below the number of times, see
-[Contracts](contracts.md#result4)) opens too: its time bar ends at the last time written, and the
-viewer looks for more every few seconds, or at once with **Refresh**, until the run ends. A view
-at the last time written, not playing, moves on to each new one, once its first picture is drawn:
-a run which writes faster than that picture draws still shows it first.
+[Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) opens too: its time bar
+ends at the last time written, and the viewer looks for more every few seconds, or at once with
+**Refresh**, until the run ends. A view at the last time written, not playing, moves on to each new
+one, once its first picture is drawn: a run which writes faster than that picture draws still shows
+it first.
 
 ## Pressure lines and flow arrows
 
@@ -953,7 +982,7 @@ millionth of the mesh's extent of the plane counts as on it, so that the faces o
 whose coordinates differ in the last digits, show as faces. A plane which cuts nothing of the mesh
 (at the corner of a hexagon, or between two parts) shows no picture and says so.
 
-The slice is computed on the GPU (`viewer/src/slice/gpu-slice.ts`): the mesh stays on the device,
+The slice is computed on the GPU (`src/slice/gpu-slice.ts`): the mesh stays on the device,
 once for all panels, and a new plane is a few dispatches, drawn by the same passes as a 2D mesh
 without a read-back but for the count of the cut tetrahedra (a slice which does not fit its
 buffers grows them and is made again before it is shown). A time step gathers the new values at
@@ -961,7 +990,7 @@ the points of the slice without slicing again. A slider move on 10^6 tetrahedra 
 20 ms on an integrated GPU ([The 3D viewer and the browser
 slab](results/2026-12-lobule-3d-viewer.md#the-slice-in-the-page)), the renderer chosen in [The 3D
 renderer benchmark](results/2026-12-viewer-3d-benchmark.md).
-The CPU slice of `viewer/src/slice/slice.ts` is the exact reference of the GPU's in the tests.
+The CPU slice of `src/slice/slice.ts` is the exact reference of the GPU's in the tests.
 
 ## The 3D view
 
@@ -1038,17 +1067,17 @@ surface). The clip cuts the iso-surfaces as it cuts the boundary; there is no cu
   the time moves or plays; under **Auto, this time** they move with the time. A value entered
   stays at that value in units whatever the range or the time; a field emptied turns its level
   off. When the mode opens again, the default levels are those of the colour range then, and
-  those entered or emptied stay as they were, in the view or in the link it opened from. A colour range of no width (a variable uniform
-  at every time, or at the time shown under the range of this time) gives no default levels, and
-  the note over the panels says so: "S is uniform at all times (0.500 mM): it has no default iso
-  levels." (while a store is still written, or a run computed: "S is uniform at the 2 times
-  written so far (0.500 mM): it has no default iso levels yet."). While the range moves, a level
-  field being edited (focused, or with text not entered yet) keeps its text, and shows the level
-  once left. Each level is marked on the colour bar; marks which would touch (levels close
-  together in a wide range, of colours alike) are labelled over the bar by the number of their
-  field. A level outside the field's values at the time shown draws nothing; when no level of a
-  panel draws anything, the note over the panels (and the canvas's description) says why: "No
-  iso-surface of S at 16 min: its values lie between 4.990 mM and 4.997 mM." (for cell values:
+  those entered or emptied stay as they were, in the view or in the link it opened from. A colour
+  range of no width (a variable uniform at every time, or at the time shown under the range of this
+  time) gives no default levels, and the note over the panels says so: "S is uniform at all times
+  (0.500 mM): it has no default iso levels." (while a store is still written, or a run computed: "S
+  is uniform at the 2 times written so far (0.500 mM): it has no default iso levels yet."). While
+  the range moves, a level field being edited (focused, or with text not entered yet) keeps its
+  text, and shows the level once left. Each level is marked on the colour bar; marks which would
+  touch (levels close together in a wide range, of colours alike) are labelled over the bar by the
+  number of their field. A level outside the field's values at the time shown draws nothing; when no
+  level of a panel draws anything, the note over the panels (and the canvas's description) says why:
+  "No iso-surface of S at 16 min: its values lie between 4.990 mM and 4.997 mM." (for cell values:
   "its values averaged to the vertices lie between ..."; for a uniform field: "its values are
   uniform there (0.500 mM)"). This is the case of S in the docs example at 16 min, whose values
   then lie near the top of the range of all times: **Auto, this time** puts its levels within
@@ -1159,19 +1188,19 @@ convention of the 2D view's arrows, so that the 2D slice and the 3D cut show the
   them is drawn in 37 to 48 ms (the gate is 100 ms; `e2e/arrows.perf.ts`).
 
 **Vessels.** A result with vessel trees (the vessel tree example: its `vessels`,
-[Contracts](contracts.md#result4)) draws them in the 3D view, in every mode: a lit tube along each
-segment with its radius, its ends rounded so that the segments of a tree join, narrowing along a
-segment to the widest segment of its tree which continues from its end (tapered where the radii of
-joined segments differ), in the colour of its tree's walls: arterial (A) red, portal (P) violet,
-venous (V) blue, biliary (B) green (the faces of the block are grey). Where a segment narrows,
-its tube is narrower than the lumen the mesher cut for it (a capsule of the segment's radius), so
-the hole in the cut face may show a thin rim around the tube's cap. The trees reach beyond the
-block: the tubes are cut by the mesh's box, unless **Whole trees** is checked, and by the clip,
-the cross-section of a tube on the cut (its cap) drawn over the cut face and its lines; the
-default view fits the mesh either way. The **Vessel trees** group of the toolbar has a checkbox
-per tree with its swatch, which shows or hides it, and **Whole trees**; **Vessels**, among the
-opacities of the toolbar after **Tissue** (that of the mesh), is the vessels' opacity. The tubes
-are opaque at 100 %: under a see-through tissue they show through it, and they hide what
+[Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) draws them in the 3D
+view, in every mode: a lit tube along each segment with its radius, its ends rounded so that the
+segments of a tree join, narrowing along a segment to the widest segment of its tree which continues
+from its end (tapered where the radii of joined segments differ), in the colour of its tree's walls:
+arterial (A) red, portal (P) violet, venous (V) blue, biliary (B) green (the faces of the block are
+grey). Where a segment narrows, its tube is narrower than the lumen the mesher cut for it (a capsule
+of the segment's radius), so the hole in the cut face may show a thin rim around the tube's cap. The
+trees reach beyond the block: the tubes are cut by the mesh's box, unless **Whole trees** is
+checked, and by the clip, the cross-section of a tube on the cut (its cap) drawn over the cut face
+and its lines; the default view fits the mesh either way. The **Vessel trees** group of the toolbar
+has a checkbox per tree with its swatch, which shows or hides it, and **Whole trees**; **Vessels**,
+among the opacities of the toolbar after **Tissue** (that of the mesh), is the vessels' opacity. The
+tubes are opaque at 100 %: under a see-through tissue they show through it, and they hide what
 lies behind them (in the volume mode the cloud is drawn in front of them only). Below 100 % the
 nearest tube under a pixel is blended over what lies behind it, the tissue over it in turn. The
 probe on a tube reads its tree and radius beside the values of the point; a click pins its point.
@@ -1195,9 +1224,10 @@ tetrahedra is resampled and drawn in about 65 ms (the gate is 500 ms). These are
 
 ## URL parameters
 
-The viewer's pages (`viewer/app/`, `viewer/app3d/`, `viewer/vessels/` and `viewer/voxel/`) take:
+The viewer's pages (`showcase/app/`, `showcase/app3d/`, `showcase/vessels/` and `showcase/voxel/`)
+take:
 
-- `?open=1` opens the [URL and folder picker](viewer/app/index.html?open=1) on an
+- `?open=1` opens the [URL and folder picker](showcase/app/index.html?open=1) on an
   example page. A `?result=` URL takes precedence.
 - `?result=<url>`: the store to open instead of the page's example, its `result.zarr`, absolute or
   relative to the page, which opens without the view of the example (its variables and its time),
@@ -1305,9 +1335,9 @@ into the URL, so that a reload or a link shows it again. The live page takes `?v
 flow arrows on), and on a slab those of the 3D view, not `?time=` (each run starts with the
 variables chosen, the points pinned, the slice and the view, the time courses growing as the
 frames are computed), and has parameters of its own,
-`?scene=slab3d` or `?scene=slab3d150` (the 3D slab of 75 um or of 150 um, [Lobule demo](demo.md)),
-`?workers=N` and `?coi=0` ([Lobule demo](demo.md#on-all-cores)). In live mode the loop plays the
-times computed so far.
+`?scene=slab3d` or `?scene=slab3d150` (the 3D slab of 75 um or of 150 um, [Lobule
+demo](showcase/lobule-demo.md)), `?workers=N` and `?coi=0` ([Lobule
+demo](showcase/lobule-demo.md#on-all-cores)). In live mode the loop plays the times computed so far.
 
 ### The settings of a panel
 
@@ -1342,7 +1372,7 @@ disabled there, with the reason in its title.
 ## The custom element
 
 The viewer is the custom element `<voxstrata-viewer>`, defined by the module
-`voxstrata-viewer.js` of the viewer's build (`npm run build --prefix viewer`, in `viewer/dist`; its
+`voxstrata-viewer.js` of the viewer's build (`npm run build`, in `dist`; its
 chunks load beside it). A page embeds it as the viewer's page does:
 
 ```html
@@ -1379,23 +1409,24 @@ when the user chooses the view, the mode, the clip or its side, moves the camera
 default view), sets an iso level (`iso` also when the mode opening again sets levels to the
 default), switches the pressure lines or the flow arrows or sets the arrows' opacity, chooses the
 vessel trees or their opacity, or a panel's edges, tag outlines, vectors, flow lines or vessels;
-`cam`, `iso` and `tags` empty also when another store opens (unless the page gives them with it); and once at first for a value it does not know (the one shown).
-Points, slices, times and views the page sets are shown without one. The element holds the viewer in
-an open shadow root: the page's styles do not reach it and its styles do not leave it, but for the
-colours, which it reads from the public tokens of sbmlsim-web (`--sbmlsim-bg`, `--sbmlsim-fg`,
-`--sbmlsim-accent` and the others of `viewer/src/theme.css`), so that a page which themes those
-themes the viewer too. It follows the page's `color-scheme`. It fills the height its page gives it;
-narrower than 720 px (its own width) it stacks the toolbar, the mesh, the slice bar of a 3D result,
-the time bar and the legend with the probe, and needs the height they take, so that a page leaves
-its height free there, as the viewer's page does. All panels of a viewer draw with one WebGPU
-device, which the viewers of a page share.
+`cam`, `iso` and `tags` empty also when another store opens (unless the page gives them with it);
+and once at first for a value it does not know (the one shown). Points, slices, times and views the
+page sets are shown without one. The element holds the viewer in an open shadow root: the page's
+styles do not reach it and its styles do not leave it, but for the colours, which it reads from the
+public tokens of sbmlsim-web (`--sbmlsim-bg`, `--sbmlsim-fg`, `--sbmlsim-accent` and the others of
+`src/theme.css`), so that a page which themes those themes the viewer too. It follows the page's
+`color-scheme`. It fills the height its page gives it; narrower than 720 px (its own width) it
+stacks the toolbar, the mesh, the slice bar of a 3D result, the time bar and the legend with the
+probe, and needs the height they take, so that a page leaves its height free there, as the viewer's
+page does. All panels of a viewer draw with one WebGPU device, which the viewers of a page share.
 
 ## Slides
 
 A result whose scene lies in a slide's frame carries the slide in its root attributes, `slide:
-{ name, um_per_px }` ([Slide frame](contracts.md#slide-frame)). The slides themselves are private
-data, so their location is never in a store: the viewer is given one with `?slide=<url>` (the
-attribute `slide` of `<voxstrata-viewer>`), beside `?result=<url>`.
+{ name, um_per_px }` ([Slide
+frame](https://matthiaskoenig.github.io/voxstrata/contracts/#slide-frame)). The slides themselves
+are private data, so their location is never in a store: the viewer is given one with `?slide=<url>`
+(the attribute `slide` of `<voxstrata-viewer>`), beside `?result=<url>`.
 
 **Formats.** The viewer reads an OME-Zarr image in either of two layouts:
 
@@ -1423,16 +1454,16 @@ which names both, and the result is shown without it.
 **A registered sibling.** A second stain of the same block is a serial section in its own frame,
 and placing it under the mesh needs it resampled onto the scene's slide first. A pyramid written
 that way says so in its root attribute `voxstrata`
-([Registered slides](contracts.md#registered-slides)): `registered_to` is the `slide.name` of
-the frame its pixels now lie on, with the median and the 95th percentile of the non-rigid
-residual where the writer recorded them. The viewer accepts such a slide under a result of that
-frame, although its own name is another, and the pixel size of its level 0 must still be the
-scene's. It keeps its own name on the toolbar, whatever its store is called, with `registered,
-median <n> µm` beside it and the whole of it (`registered to <frame>, median <n> µm, p95 <n> µm`)
-in the title of that text, and in the About panel where the store has the run information that
-panel is drawn from. So nobody reads a figure as the stain the result was meshed from. A pyramid
-registered to some other frame is refused like any other mismatch, and a residual which is not a
-finite distance is left out rather than shown.
+([Registered slides](https://matthiaskoenig.github.io/voxstrata/contracts/#registered-slides)):
+`registered_to` is the `slide.name` of the frame its pixels now lie on, with the median and the 95th
+percentile of the non-rigid residual where the writer recorded them. The viewer accepts such a slide
+under a result of that frame, although its own name is another, and the pixel size of its level 0
+must still be the scene's. It keeps its own name on the toolbar, whatever its store is called, with
+`registered, median <n> µm` beside it and the whole of it (`registered to <frame>, median <n> µm,
+p95 <n> µm`) in the title of that text, and in the About panel where the store has the run
+information that panel is drawn from. So nobody reads a figure as the stain the result was meshed
+from. A pyramid registered to some other frame is refused like any other mismatch, and a residual
+which is not a finite distance is left out rather than shown.
 
 **Loading.** The viewer draws the level whose pixel is the coarsest not coarser than a screen
 pixel, and loads only its tiles (its chunks) which the view shows, nearest the centre first, six
@@ -1459,8 +1490,7 @@ first a run of its study cut to 5 min of simulated time, an output every minute,
 look at the alignment (a minute or two on two cores; the study itself runs 24 h):
 
 ```bash
-cd viewer
-S=$PWD/../testdata/studies/slide_fields/281mg_m1
+S=/path/to/voxstrata/testdata/studies/slide_fields/281mg_m1  # the simulator's checkout
 mkdir -p /tmp/run281
 jq --arg s "$S" '.scene = "\($s)/scene.json"
   | .cells.model = "\($s)/../../../models/spt_liver_cell.xml"
@@ -1470,8 +1500,8 @@ taskset -c 0-9 nice -n 10 \
     voxstrata run /tmp/run281/short.study.json --out /tmp/run281/out
 ```
 
-Then the three servers, in a subshell, so that Ctrl-C stops them all (a subshell has no job
-control: its background jobs get the signal with it, and the trap ends what is left):
+Then the three servers, in this repository, in a subshell, so that Ctrl-C stops them all (a subshell
+has no job control: its background jobs get the signal with it, and the trap ends what is left):
 
 ```bash
 (
@@ -1501,54 +1531,66 @@ up, in light and dark.
 ## Building it locally
 
 The site's build in CI puts the viewer's build and the example's store beside the page
-(`scripts/viewer/bundle.sh`). Locally, with a store of your own:
+(`scripts/bundle.sh <site dir> <page> [<name>=<result.zarr> ...]`). Locally, with a store of your
+own, made in the simulator's checkout:
 
 ```bash
+# in the simulator's checkout (matthiaskoenig/voxstrata)
 cargo build --release -p voxstrata
 target/release/voxstrata run \
     testdata/studies/lobules/viewer_example.study.json --out /tmp/example
-npm ci --prefix viewer
-scripts/viewer/bundle.sh target/viewer app /tmp/example/result.zarr
-python3 -m http.server --directory target/viewer 8000
-# open http://localhost:8000/app/
+```
+
+then in this repository:
+
+```bash
+npm ci
+scripts/bundle.sh target/site app example=/tmp/example/result.zarr
+python3 -m http.server --directory target/site 8000
+# open http://localhost:8000/showcase/app/
 ```
 
 The page of the 3D example the same way, its store from 2 processes of 2 threads (`mpiexec`,
-[Example studies](examples.md#3d-lobules)):
+[Example studies](https://matthiaskoenig.github.io/voxstrata/examples/#3d-lobules)):
 
 ```bash
+# in the simulator's checkout
 mpiexec -n 2 --bind-to none target/release/voxstrata run --threads 2 \
     testdata/studies/lobules3d/viewer_example.study.json --out /tmp/example3d
-scripts/viewer/bundle.sh target/viewer app3d /tmp/example3d/result.zarr
-# open http://localhost:8000/app3d/
+# in this repository
+scripts/bundle.sh target/site app3d example=/tmp/example3d/result.zarr
+# open http://localhost:8000/showcase/app3d/
 ```
 
 The page of the vessel tree example with the store of its release, checked against the sha256
-pinned in `.github/workflows/docs.yml` (or one of your own from `scripts/examples/vessels_ged.sh`):
+pinned in the simulator's `.github/workflows/docs.yml` (or one of your own from its
+`scripts/examples/vessels_ged.sh`):
 
 ```bash
 release=https://github.com/matthiaskoenig/voxstrata/releases/download/example-vessels-ged-624d00c
 curl -fLO "$release/vessels-ged-624d00c.result.zarr.tar"
 sha256sum vessels-ged-624d00c.result.zarr.tar  # as VESSELS_SHA256 of the workflow
 mkdir -p /tmp/vessels && tar -xf vessels-ged-624d00c.result.zarr.tar -C /tmp/vessels
-scripts/viewer/bundle.sh target/viewer vessels /tmp/vessels/result.zarr
-# open http://localhost:8000/vessels/
+scripts/bundle.sh target/site vessels example=/tmp/vessels/result.zarr
+# open http://localhost:8000/showcase/vessels/
 ```
 
 The voxel example's page with the site's own run ([The run on the site](#the-run-on-the-site));
-its shards are read by ranges, which `viewer/scripts/serve.ts` answers and `python3 -m
+its shards are read by ranges, which `scripts/serve.ts` answers and `python3 -m
 http.server` does not:
 
 ```bash
+# in the simulator's checkout
 python3 scripts/examples/voxel_example_study.py /tmp/voxelstudy
 target/release/voxstrata run /tmp/voxelstudy/voxel.study.json --out /tmp/voxel \
     --device cpu --threads 2
-scripts/viewer/bundle.sh target/viewer voxel /tmp/voxel/result.zarr
-node viewer/scripts/serve.ts target/viewer 8000
-# open http://localhost:8000/voxel/
+# in this repository
+scripts/bundle.sh target/site voxel example=/tmp/voxel/result.zarr
+node scripts/serve.ts target/site 8000
+# open http://localhost:8000/showcase/voxel/
 ```
 
-For work on the viewer itself, its dev server (`npx vite` in `viewer/`) serves the app's page,
-`viewer/index.html`, which takes the same parameters and asks for a store without `?result=`. A
+For work on the viewer itself, its dev server (`npx vite`) serves the app's page,
+`index.html`, which takes the same parameters and asks for a store without `?result=`. A
 copy of the site built without the bundle (`zensical serve`) has the page but not the viewer: it
 says so.

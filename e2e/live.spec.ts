@@ -1,5 +1,5 @@
-// The live page, the lobule demo (docs/demo/lobule), in Chromium: the bundle of
-// scripts/wasm/bundle.sh, made once for this file where the browser build exists, served
+// The live page, the lobule demo (docs/showcase/lobule), in Chromium: the bundle of
+// scripts/bundle.sh, made once for this file where the browser build exists, served
 // statically without the headers of cross-origin isolation, as GitHub Pages serves it (the page's
 // service worker coi.js adds them). It runs on the kernel pool and on one thread, its results
 // against the same run in Node, the time bar covering the frames computed so far; the isolation
@@ -85,7 +85,7 @@ interface Opened {
 }
 
 /**
- * A new page of the live page at `demo/lobule/index.html?<query>` in a context of its own
+ * A new page of the live page at `showcase/lobule/index.html?<query>` in a context of its own
  * (`options`), once its Run button is enabled (the isolation settled, after the reload of the
  * service worker's first visit). `prepare(page)` runs before the page loads. The context closes
  * when the test ends, also when it fails, so that no kernel worker outlives it.

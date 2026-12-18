@@ -9,12 +9,12 @@
   GPU of `budget` MiB), a 3D one on its slice or in 3D; without one, or when it cannot be opened,
   it asks for a store's URL or its local folder. With `store="<server root>"` (`?store=`) it lists
   the stores and runs of `voxstrata serve` there (ServerStores.vue), whose links open a store; the
-  address of one store there opens that store. With `live="<url>"` it runs the
-  demo of the bundle at that URL (the HCC voxel study with `scene="hcc"`, or a lobule in 2D or a 3D slab with
+  address of one store there opens that store. With `live="<url>"` it runs the demo of the bundle
+  at that URL (the HCC voxel study with `scene="hcc"`, or a lobule in 2D or a 3D slab with
   `scene="slab3d"` or `"slab3d150"`) and shows its frames as they are computed (LiveViewer.vue,
-  the live pages docs/demo/hcc and docs/demo/lobule). The variables shown, the pinned points, the slice, the time, the
-  3D view and the session's choices (looping, edges, each variable's colormap and range mode) stay
-  as stores open and runs start.
+  the live pages docs/showcase/hcc and docs/showcase/lobule). The variables shown, the pinned
+  points, the slice, the time, the 3D view and the session's choices (looping, edges, each
+  variable's colormap and range mode) stay as stores open and runs start.
 -->
 <script setup lang="ts">
 import {

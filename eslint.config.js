@@ -6,7 +6,16 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'test-results/**', 'playwright-report/**'],
+    // the site's sources and builds: the showcase's pages and their scripts (docs/), the built
+    // site (site/) and local bundles (target/)
+    ignores: [
+      'dist/**',
+      'test-results/**',
+      'playwright-report/**',
+      'docs/**',
+      'site/**',
+      'target/**',
+    ],
   },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,

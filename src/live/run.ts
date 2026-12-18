@@ -1,8 +1,8 @@
 // The runs of the live page: the modules and the model fetched and compiled once, the simulation
-// worker (docs/demo/lobule/worker.mjs) kept across runs with its kernel pool, and what the panel
-// shows of a run: its phase, its status, its mode and timing. The worker writes the run's result/4
-// store into memory, which a live source (source/live.ts) reads and the viewer shows from the
-// run's mesh on.
+// worker (docs/showcase/lobule/worker.mjs) kept across runs with its kernel pool, and what the
+// panel shows of a run: its phase, its status, its mode and timing. The worker writes the run's
+// result/4 store into memory, which a live source (source/live.ts) reads and the viewer shows from
+// the run's mesh on.
 //
 // A stop terminates the simulation worker, also in the middle of a step, which ends its kernel
 // workers too; the next run starts a new one. An error the worker reports leaves it for the next
@@ -517,7 +517,7 @@ function number(value: unknown): number {
 
 /** What a copy of the site without the bundle lacks. */
 const NO_BUILD =
-  'This copy of the site has no browser build: scripts/wasm/bundle.sh into the site, from the ' +
+  'This copy of the site has no browser build: scripts/bundle.sh into the site, from the ' +
   'package @voxstrata/wasm.'
 
 /** A message as a sentence. */

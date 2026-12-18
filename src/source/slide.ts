@@ -128,7 +128,7 @@ const UNITS: Record<string, number> = {
 export async function openSlide(url: string, options: SlideOptions = {}): Promise<SlideSource> {
   const href = absolute(url).replace(/\/+$/, '')
   // a shard's index by a suffix range, not by a HEAD's length: a host that gzips (GitHub Pages)
-  // reports the gzipped length (docs/viewer.md)
+  // reports the gzipped length (docs/index.md)
   const store = new zarr.FetchStore(href, {
     useSuffixRequest: true,
     fetch: indexFetch(options.fetch),

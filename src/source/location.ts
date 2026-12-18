@@ -68,7 +68,7 @@ export function readerOf(
     if (factory) return { store: factory(href, request), href, url: false }
     // a shard's index by a suffix range (`bytes=-n`), not by a HEAD's length: a host that gzips
     // (GitHub Pages) answers a HEAD with the gzipped length, while the browser asks a range for
-    // the file's own bytes (docs/viewer.md)
+    // the file's own bytes (docs/index.md)
     const store = new zarr.FetchStore(href, {
       useSuffixRequest: true,
       fetch: indexFetch(request),

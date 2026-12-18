@@ -1,5 +1,5 @@
 // A store on S3-compatible object storage opens by its URL: a bucket (s3rver, scripts/s3-local.ts)
-// with the CORS rule of docs/viewer.md and anonymous read, on another origin than the page. The
+// with the CORS rule of docs/index.md and anonymous read, on another origin than the page. The
 // viewer reads it with explicit ranges (index-fetch.ts), never a suffix range, and sends no
 // Authorization header to it: no token is set for its origin.
 import { expect, test } from '@playwright/test'

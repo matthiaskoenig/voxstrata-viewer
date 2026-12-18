@@ -1,13 +1,15 @@
-// The live page's site for the end-to-end tests (e2e/live.spec.ts) and the timing gate of the
-// slab (e2e/live-slab.perf.ts): the bundle of scripts/wasm/bundle.sh, the page in demo/lobule/
-// as on the documentation's site, and the first frame of the 3D slab.
+// The showcase's pages for the end-to-end tests (e2e/site.spec.ts, e2e/live.spec.ts,
+// e2e/hcc-live.spec.ts) and the timing gate of the slab (e2e/live-slab.perf.ts): the bundle of
+// scripts/bundle.sh, the pages in showcase/ as on the documentation's site, and the first frame of
+// the 3D slab.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 
-export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+/** The repository's root, which holds scripts/bundle.sh. */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** The package of the browser build, which bundle.sh copies and the Node runs of the tests load. */
 export const WASM_PACKAGE = resolve(
@@ -33,22 +35,27 @@ export const HAS_BROWSER_BUILD = BROWSER_BUILD.every((file) => existsSync(file))
 export const BUNDLE_MS = 180_000
 
 /** The path of the live page in the site, below the site's URL. */
-export const LIVE_PAGE = 'demo/lobule/index.html'
+export const LIVE_PAGE = 'showcase/lobule/index.html'
 
 /**
- * Runs scripts/wasm/bundle.sh into the site `site` (the page in demo/lobule/, as on the
- * documentation's site). At the time limit it gets TERM: it runs in a process group of its own
- * (scripts/lib/proc.sh), whose cleanup ends the build with it, and it would end with this process
- * too.
+ * Runs scripts/bundle.sh: the page `page` of docs/showcase into the site `site`, in
+ * showcase/<page>/ as on the documentation's site, with its stores `stores`
+ * (`<name>=<result.zarr>`). At the time limit `ms` it gets TERM: it runs its build in a process
+ * group of its own, which ends with it.
  */
-export async function bundleSite(site: string): Promise<void> {
-  const child = spawn(join(REPO, 'scripts/wasm/bundle.sh'), [site], {
+export async function bundle(
+  site: string,
+  page: string,
+  stores: string[] = [],
+  ms = BUNDLE_MS,
+): Promise<void> {
+  const child = spawn(join(ROOT, 'scripts/bundle.sh'), [site, page, ...stores], {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let output = ''
   child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()))
   child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()))
-  const timer = setTimeout(() => child.kill('SIGTERM'), BUNDLE_MS)
+  const timer = setTimeout(() => child.kill('SIGTERM'), ms)
   const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((done) => {
     child.on('close', (c, s) => {
       done([c, s])
@@ -58,6 +65,11 @@ export async function bundleSite(site: string): Promise<void> {
   if (code !== 0) {
     throw new Error(`bundle.sh failed (${String(code ?? signal)}):\n${output}`)
   }
+}
+
+/** The live page `page` (the lobule demo, or the HCC demo) bundled into the site `site`. */
+export function bundleSite(site: string, page: 'lobule' | 'hcc' = 'lobule'): Promise<void> {
+  return bundle(site, page)
 }
 
 /**

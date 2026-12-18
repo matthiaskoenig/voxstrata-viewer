@@ -20,6 +20,8 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const BINARY =
   process.env.VOXSTRATA_BIN ??
   join(process.env.CARGO_TARGET_DIR ?? join(REPO, 'target'), 'release/voxstrata')
+/** The golden study of the checkout the test runs: without the checkout, the test is skipped. */
+const STUDY = join(REPO, 'testdata/golden/fem-2d-lobule.study.json')
 
 /** Where temporary directories go: `TMPDIR` where it is set and not empty, else the system's. */
 function tempRoot(): string {
@@ -89,6 +91,7 @@ async function endServer(child: ChildProcess): Promise<void> {
 
 test('the_real_server_streams_a_run_into_its_list', async ({ page, baseURL }) => {
   test.skip(!existsSync(BINARY), `no ${BINARY}`)
+  test.skip(!existsSync(STUDY), `no checkout of voxstrata: no ${STUDY}`)
   test.setTimeout(180_000)
   // the golden study with the scene and the cell model it names, in a directory of their own
   const dir = await mkdtemp(join(tempRoot(), 'voxstrata-serve-e2e-'))
@@ -97,10 +100,7 @@ test('the_real_server_streams_a_run_into_its_list', async ({ page, baseURL }) =>
   let token = ''
   try {
     await mkdir(join(dir, 'golden'))
-    await cp(
-      join(REPO, 'testdata/golden/fem-2d-lobule.study.json'),
-      join(dir, 'golden/fem-2d-lobule.study.json'),
-    )
+    await cp(STUDY, join(dir, 'golden/fem-2d-lobule.study.json'))
     await cp(join(REPO, 'testdata/studies/lobules'), join(dir, 'studies/lobules'), {
       recursive: true,
     })

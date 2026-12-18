@@ -4,3 +4,7 @@ dist/
 test-results/
 playwright-report/
 bench-results.json
+# the site and its cache (zensical build), local bundles (scripts/bundle.sh)
+site/
+.cache/
+target/

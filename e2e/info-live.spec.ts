@@ -1,5 +1,5 @@
 // The fixed properties, the totals and the run information of a live run, the lobule demo
-// (docs/demo/lobule) in Chromium on the bundle of scripts/wasm/bundle.sh: the properties with the
+// (docs/showcase/lobule) in Chromium on the bundle of scripts/bundle.sh: the properties with the
 // mesh (variables as soon as the run has its mesh), the totals with each frame (the lines grow as
 // the times arrive), the run information with the end (the About panel appears then); in the 2D
 // lobule and in the 3D slab. At most 2 kernel workers, by `?workers=N`, for the CPU rules

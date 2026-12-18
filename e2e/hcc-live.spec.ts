@@ -15,7 +15,7 @@ let served: Served | undefined
 test.beforeAll(async () => {
   test.setTimeout(BUNDLE_MS + 30_000)
   dir = await mkdtemp(join(tmpdir(), 'voxstrata-hcc-browser-'))
-  await bundleSite(dir)
+  await bundleSite(dir, 'hcc')
   served = await serve(dir)
 })
 test.afterAll(async () => {
@@ -26,7 +26,7 @@ test.afterAll(async () => {
 test('a rotated tumor runs, draws in 3D and downloads all voxel fractions', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await expect(page.locator('#run')).toBeEnabled()
   await page.locator('#model').selectOption('continuous')
   await page.locator('#grid').selectOption('10')
@@ -76,7 +76,7 @@ test('a rotated tumor runs, draws in 3D and downloads all voxel fractions', asyn
 test('stop cancels a run and a zero-dose diffusion control can start afterward', async ({
   page,
 }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await page.locator('#model').selectOption('continuous')
   await page.locator('#grid').selectOption('30')
   await page.locator('#days').fill('168')
@@ -105,7 +105,7 @@ test('stop cancels a run and a zero-dose diffusion control can start afterward',
 
 test('resource limits and two-thread execution report actual runtime data', async ({ page }) => {
   test.skip(await page.evaluate(() => navigator.hardwareConcurrency < 2), 'needs two logical CPUs')
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await expect(page.locator('#run')).toBeEnabled()
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true)
   await page.locator('#model').selectOption('continuous')
@@ -152,7 +152,7 @@ test('resource limits and two-thread execution report actual runtime data', asyn
 })
 
 test('without isolation the page offers one CPU thread and explains why', async ({ page }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/?coi=0`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/?coi=0`)
   await expect(page.locator('#run')).toBeEnabled()
   await page.locator('#resources > summary').click()
   await expect(page.locator('#hcc')).toContainText('Parallel workers are unavailable')
@@ -162,7 +162,7 @@ test('without isolation the page offers one CPU thread and explains why', async 
 })
 
 test('one CPU thread control shows and accepts the available CPU count', async ({ page }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await expect(page.locator('#run')).toBeEnabled()
   await page.locator('#model').selectOption('continuous')
   await page.locator('#grid').selectOption('10')
@@ -188,7 +188,7 @@ test('one CPU thread control shows and accepts the available CPU count', async (
 })
 
 test('lenvatinib concentration is an accessible slider with its current dose', async ({ page }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   const slider = page.getByRole('slider', { name: 'Lenvatinib inlet' })
   await expect(slider).toHaveValue('4')
   await slider.press('ArrowLeft')
@@ -201,7 +201,7 @@ test('lenvatinib concentration is an accessible slider with its current dose', a
 })
 
 test('50 micrometer voxels run and render a 60 cubed grid', async ({ page }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await expect(page.locator('#run')).toBeEnabled()
   await page.locator('#grid').selectOption('60')
   await page.locator('#days').fill('1')
@@ -222,7 +222,7 @@ test('50 micrometer voxels run and render a 60 cubed grid', async ({ page }) => 
 test('exclusive HCC has categorical states, conservative phases and exact lineage export', async ({
   page,
 }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await expect(page.locator('#run')).toBeEnabled()
   await expect(page.locator('#model')).toHaveValue('exclusive')
   await expect(page.locator('#grid')).toHaveValue('20')
@@ -275,7 +275,7 @@ test('exclusive HCC has categorical states, conservative phases and exact lineag
 })
 
 test('initial tumor is a rounded ellipsoid with a centered resistant core', async ({ page }) => {
-  await page.goto(`${served?.url ?? ''}demo/hcc/`)
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
   await page.locator('#grid').selectOption('30')
   await page.locator('#days').fill('1')
   for (const [axis, radius] of [

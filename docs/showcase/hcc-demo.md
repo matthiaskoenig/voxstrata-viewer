@@ -1,6 +1,6 @@
 # HCC in the browser
 
-[Open the HCC simulation](demo/hcc/index.html){ .md-button .md-button--primary }
+[Open the HCC simulation](hcc/index.html){ .md-button .md-button--primary }
 
 Run the illustrative HCC lenvatinib study locally in your browser. The simulation runs
 in a background worker; no simulation server or uploaded patient data is involved.
@@ -33,8 +33,8 @@ an HCC setting. They are not an HCC calibration.
 One **CPU threads** field selects the worker count, with the available logical CPU
 count displayed below it. The default is eight
 CPU threads, bounded by the browser's reported count and isolation support. Any
-positive thread count up to that reported count can be selected. Extra threads parallelize the SBML cell groups,
-while transport remains on one thread. The GPU renders results. The exclusive
+positive thread count up to that reported count can be selected. Extra threads parallelize the SBML
+cell groups, while transport remains on one thread. The GPU renders results. The exclusive
 model stores independent cellular histories; only the continuous reference uses
 the axial symmetry reduction. A larger allocation does not guarantee a shorter run.
 Resource changes apply to the next run. An oversized result is rejected before
@@ -69,7 +69,7 @@ the voxel center satisfies
 \mathbf{x}' = (R_z R_y R_x)^T (\mathbf{x}-\mathbf{x}_0).
 \]
 
-The continuous ellipsoid volume is \(4\pi abc/3\). To compare shapes at the same
+The continuous ellipsoid volume is 4πabc/3. To compare shapes at the same
 continuous volume, keep the product of the three semi-axis lengths constant.
 Voxel-center sampling introduces resolution-dependent changes in the discretized
 seed volume. Use the measured initial tumor volume when comparing runs, and refine
@@ -151,13 +151,15 @@ viable tumor patches (0.081 mm³). It ends with 1 sensitive, 10 resistant,
 volume is 0.0297 mm³; retained dead volume is 0.027 mm³. This is one
 illustrative stochastic realization, not a population prediction.
 
-![Exclusive HCC tissue volume time courses](results/hcc-exclusive/timecourses.svg)
+![Exclusive HCC tissue volume time
+courses](https://matthiaskoenig.github.io/voxstrata/results/hcc-exclusive/timecourses.svg)
 
-[Time courses](results/hcc-exclusive/timecourses.csv) and
-[full inputs, hashes, events and balance checks](results/hcc-exclusive/reference.json)
-were produced by the actual SBML/WebAssembly engine. The default browser run
-uses eight threads where available; the archived numerical reference uses one.
-Reproduce the reference after building the browser engine:
+[Time courses](https://matthiaskoenig.github.io/voxstrata/results/hcc-exclusive/timecourses.csv) and
+[full inputs, hashes, events and balance
+checks](https://matthiaskoenig.github.io/voxstrata/results/hcc-exclusive/reference.json) were
+produced by the actual SBML/WebAssembly engine. The default browser run uses eight threads where
+available; the archived numerical reference uses one. Reproduce the reference after building the
+browser engine:
 
 ```bash
 node scripts/examples/hcc_exclusive_report.mjs testdata/studies/hcc_browser_exclusive /datam2/builds/hcc-exclusive-report
@@ -177,9 +179,10 @@ and ZIP creation are excluded. The serial 3D transport solve dominates after cle
 The run accepted 818 events and reduced viable tumor volume from 0.0809 to
 0.0270 mm³. Its final fluid and drug residuals were 3.662e-4 µm³ and
 -9.479e-7 mM µm³. Browser execution reported no errors.
-[Inputs, hardware, runtime and balance measurements](results/hcc-exclusive/benchmark-50um.json)
-are archived. To repeat this measurement, select 60³ and keep the remaining default
-settings, including eight CPU threads. Different hardware and browser loads affect runtime.
+[Inputs, hardware, runtime and balance
+measurements](https://matthiaskoenig.github.io/voxstrata/results/hcc-exclusive/benchmark-50um.json)
+are archived. To repeat this measurement, select 60³ and keep the remaining default settings,
+including eight CPU threads. Different hardware and browser loads affect runtime.
 
 ## Computation and reproducibility
 
@@ -224,8 +227,8 @@ uses WebGPU; the numerical worker runs on the CPU through WebAssembly.
 
 On 15 December 2026, Headless Chrome 159 on Linux with an Intel Core i7-12700
 completed the 168-day, 4 nM convection study at the following median times over
-three runs per grid, using one simulation thread. Each run saved 336 full-volume frames. The seed used semi-axes
-600, 400 and 500 µm, rotated 30° about z, in the 3 mm box.
+three runs per grid, using one simulation thread. Each run saved 336 full-volume frames. The seed
+used semi-axes 600, 400 and 500 µm, rotated 30° about z, in the 3 mm box.
 
 | Grid | Voxels | Median wall time | Result array payload |
 | --- | ---: | ---: | ---: |
@@ -244,10 +247,11 @@ The measured initial viable volumes were 0.06912, 0.07992 and 0.08000 mm³,
 respectively. This illustrates coarse-grid seed sampling; equal continuous axes
 do not guarantee equal discretized tumor volumes at different resolutions.
 
-[Download all timings](results/hcc-browser/benchmark.csv) or
-[the settings, build provenance and artifact hashes](results/hcc-browser/benchmark.json).
-To repeat the measurement, choose **Continuous reference**, set **Duration** to 168 days, retain the default seed,
-dose and pressure settings, then run each grid three times and record the panel time.
+[Download all timings](https://matthiaskoenig.github.io/voxstrata/results/hcc-browser/benchmark.csv)
+or [the settings, build provenance and artifact
+hashes](https://matthiaskoenig.github.io/voxstrata/results/hcc-browser/benchmark.json). To repeat
+the measurement, choose **Continuous reference**, set **Duration** to 168 days, retain the default
+seed, dose and pressure settings, then run each grid three times and record the panel time.
 
 The pinned generated inputs and their hashes are in
 [`testdata/studies/hcc_browser`](https://github.com/matthiaskoenig/voxstrata/tree/main/testdata/studies/hcc_browser).
@@ -257,12 +261,12 @@ production simulations and larger grids remain available through the command lin
 To serve a local build:
 
 ```bash
-npm ci --prefix viewer                       # @voxstrata/wasm among the viewer's packages
-scripts/wasm/bundle.sh /datam2/builds/voxstrata-browser-site
-python3 -m http.server --directory /datam2/builds/voxstrata-browser-site 8000
-# Open http://localhost:8000/demo/hcc/
+npm ci                             # @voxstrata/wasm among the viewer's packages
+scripts/bundle.sh target/site hcc  # builds the viewer too
+python3 -m http.server --directory target/site 8000
+# Open http://localhost:8000/showcase/hcc/
 ```
 
-See also [the lobule browser demo](demo.md),
-[the voxel contracts](contracts.md#the-voxel-engine) and
-[the viewer controls](viewer.md).
+See also [the lobule browser demo](lobule-demo.md),
+[the voxel contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#the-voxel-engine) and
+[the viewer controls](../index.md).

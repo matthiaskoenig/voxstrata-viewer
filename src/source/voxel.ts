@@ -5,7 +5,7 @@
 // probe reads the value at a point from the bricks on the host (voxel/bricks/host-cache.ts), at
 // the finest level written at the time, through decoding workers of the source's own; a time course
 // of pinned points reads them at one level for all times, the finest whose reads fit the course
-// budget (`COURSE_READS`, docs/viewer.md).
+// budget (`COURSE_READS`, docs/index.md).
 import { BrickCache, voxelAt } from '../../voxel/bricks/host-cache'
 import type { PoolWorker } from '../../voxel/bricks/pool'
 import { openVoxelStore, type OpenOptions } from '../../voxel/store/open'

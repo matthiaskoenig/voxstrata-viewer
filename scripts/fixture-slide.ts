@@ -1,4 +1,4 @@
-// Synthetic slide pyramids for the tests, in the two layouts the viewer reads (docs/viewer.md):
+// Synthetic slide pyramids for the tests, in the two layouts the viewer reads (docs/index.md):
 //
 // - OME-Zarr 0.4 on Zarr v2 in the bioformats2raw layout of the slide data: the root names the
 //   layout, series 0 is the image (axes t, c, z, y, x; one chunk per channel, blosc lz4 with

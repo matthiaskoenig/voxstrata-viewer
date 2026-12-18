@@ -1,11 +1,12 @@
 // The writer of a result/4 store (docs/contracts.md) into memory: what `voxstrata run` writes, as
-// the run of the lobule demo (docs/demo/lobule/worker.mjs) has it, laid out as the native writer
-// lays it out but with the chunks uncompressed (a store in memory is read without a copy). The
-// mesh, the steady perfusion, the vessel trees, the fixed properties, the totals' arrays and the
-// run information go with the mesh (`writeResult4Mesh`, `written` 0); each output time its fields,
-// its cell values, their extents (the chunk `[T, 2]` of each, written whole again) and the totals
-// so far, then `written` (`writeResult4Frame`); the end the run information again and `complete`
-// (`writeResult4End`). The fixtures of the tests are written by it too (scripts/fixture-result.ts).
+// the run of the lobule demo (docs/showcase/lobule/worker.mjs) has it, laid out as the native
+// writer lays it out but with the chunks uncompressed (a store in memory is read without a copy).
+// The mesh, the steady perfusion, the vessel trees, the fixed properties, the totals' arrays and
+// the run information go with the mesh (`writeResult4Mesh`, `written` 0); each output time its
+// fields, its cell values, their extents (the chunk `[T, 2]` of each, written whole again) and the
+// totals so far, then `written` (`writeResult4Frame`); the end the run information again and
+// `complete` (`writeResult4End`). The fixtures of the tests are written by it too
+// (scripts/fixture-result.ts).
 //
 // The build has it as `dist/voxstrata-live-store.js` beside the viewer, which the demo's worker
 // imports with `Outbox`, the store it writes into and posts from.

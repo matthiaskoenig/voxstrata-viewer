@@ -1,5 +1,5 @@
 // A local S3-compatible endpoint (s3rver, in this process) for the test of a store on object
-// storage (e2e/object-storage.spec.ts): a bucket with the CORS rule of docs/viewer.md, the golden
+// storage (e2e/object-storage.spec.ts): a bucket with the CORS rule of docs/index.md, the golden
 // stores `voxel-lobule` and `fem-2d-lobule` uploaded into it, read anonymously as a bucket with a
 // public-read policy is. It listens on a free port of 127.0.0.1 and keeps its objects in a
 // directory under the temporary directory (TMPDIR), removed by `close`. `node scripts/s3-local.ts` starts
@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 import S3rver from 's3rver'
 import { goldenDir, type GoldenCase } from '../test/golden'
 
-/** The CORS rule a bucket needs (S3's JSON): the same JSON is in docs/viewer.md, a test compares. */
+/** The CORS rule a bucket needs (S3's JSON): the same JSON is in docs/index.md, a test compares. */
 export const CORS_RULE = {
   CORSRules: [
     {

@@ -1,6 +1,6 @@
-// The viewer is a package of its own: no import specifier and no file path of its sources reaches
-// out of viewer/ (into the simulator's tree). What it needs of voxstrata it takes from the
-// published packages @voxstrata/contract and @voxstrata/wasm.
+// The viewer is a repository of its own: no import specifier and no file path of its sources
+// reaches out of it (into a checkout of the simulator beside it). What it needs of voxstrata it
+// takes from the published packages @voxstrata/contract and @voxstrata/wasm.
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,24 +11,16 @@ const SCANNED = ['src', 'voxel', 'test', 'e2e', 'scripts', 'bench']
 const EXTENSIONS = ['.ts', '.vue', '.mjs']
 
 /**
- * The files which still reach into the checkout, each for a program of voxstrata: the global setup
- * runs the native `voxstrata` where it is built, e2e/live-site.ts runs scripts/wasm/bundle.sh (the
- * live pages' site), e2e/site.spec.ts runs scripts/viewer/bundle.sh (the viewer's pages of the
- * docs) and e2e/serve-real.spec.ts runs `voxstrata serve` on a study of the checkout; and
- * test/s3-cors.test.ts reads the viewer's page of the docs, docs/viewer.md (skipped without it).
- * Each goes once what it reads or runs is the viewer's own or a test of the simulator's canary.
+ * The files which still reach into a checkout of the simulator, each for a program of voxstrata:
+ * the global setup runs the native `voxstrata` where it is built, and e2e/serve-real.spec.ts runs
+ * `voxstrata serve` on a study of the checkout. Each goes once what it runs is the viewer's own or
+ * a test of the simulator's canary.
  */
-const ALLOWED = new Set([
-  'e2e/global-setup.ts',
-  'e2e/live-site.ts',
-  'e2e/site.spec.ts',
-  'e2e/serve-real.spec.ts',
-  'test/s3-cors.test.ts',
-])
+const ALLOWED = new Set(['e2e/global-setup.ts', 'e2e/serve-real.spec.ts'])
 
 /**
- * The checkout's root as e2e/live-site.ts computes it from its own path: a path joined to it reaches
- * out of the viewer although no literal of the file does.
+ * The checkout's root as the global setup computes it from its own path: a path joined to it
+ * reaches out of the viewer although no literal of the file does.
  */
 const CHECKOUT = /\bREPO\b/
 
@@ -72,5 +64,5 @@ test('no_code_reaches_outside_the_viewer', () => {
     .filter((file) => file !== fileURLToPath(import.meta.url))
     .filter((file) => !ALLOWED.has(relative(VIEWER, file)))
   const found = files.flatMap(offenders)
-  expect(found, `reaching out of viewer/:\n${found.join('\n')}`).toEqual([])
+  expect(found, `reaching out of the viewer:\n${found.join('\n')}`).toEqual([])
 })

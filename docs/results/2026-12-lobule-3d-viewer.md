@@ -6,7 +6,7 @@ live demo). The measurements of the viewer's slice of a 3D result in its page, a
 lobule meshed and run by the browser build: its agreement with the native build, its memory and
 its first frame. The renderer was chosen before, in [the 3D renderer
 benchmark](2026-12-viewer-3d-benchmark.md); the sizes of the meshes are those of [the meshes of
-3D lobules](2026-11-lobule-3d-meshing.md).
+3D lobules](https://matthiaskoenig.github.io/voxstrata/results/2026-11-lobule-3d-meshing/).
 
 Verdict:
 
@@ -29,7 +29,7 @@ Verdict:
 
 ## The slice in the page
 
-`viewer/e2e/slice.perf.ts` opens the viewer's page on the Kuhn box of 998,250 tetrahedra (the
+`e2e/slice.perf.ts` opens the viewer's page on the Kuhn box of 998,250 tetrahedra (the
 fixture `fixtureBox3d`, `n` 55) and moves the slider 21 times from 1 % to 99 % of the extent,
 between the layers of vertices. Each move is timed from the input event to the frame that shows
 the new plane: Vue, the slice in the compute shader, the read-back of its size, the gathering of
@@ -50,7 +50,7 @@ median is 300 ms (p90 344 ms): without the pass of the edges 66 ms, so the cost 
 10^5 antialiased edge quads on the CPU. The timing gate is local; CI runs the slice tests on
 SwiftShader without a time limit.
 
-The 3D example on this site ([Viewer](../viewer.md#the-3d-example), one lobule of 300 um height,
+The 3D example on this site ([Viewer](../index.md#the-3d-example), one lobule of 300 um height,
 130,505 tetrahedra) loads 2.36 MB in 55 requests for its first view (the mesh, the elements of the
 cells and S at time 0) and draws its first frame after 762 ms on SwiftShader.
 
@@ -80,9 +80,10 @@ and on lower slabs of the same lobule:
 The memory grows with the fields, not with Mmg: one field without flow takes the same on the
 native mesh as on the mesh made in wasm. Each field takes about 24 kB per tetrahedron, in the
 element vectors and the quadrature data of libCEED's operators, natively too ([the native 3D
-examples](2026-12-lobule-3d-examples.md#memory)); libCEED's reference backend saves nothing
-material. So the 75 um slab, which fits in 2 GiB, is the demo's default ([Lobule
-demo](../demo.md)), and the 150 um slab is its second 3D scene.
+examples](https://matthiaskoenig.github.io/voxstrata/results/2026-12-lobule-3d-examples/#memory));
+libCEED's reference backend saves nothing material. So the 75 um slab, which fits in 2 GiB, is the
+demo's default ([Lobule demo](../showcase/lobule-demo.md)), and the 150 um slab is its second 3D
+scene.
 
 The 150 um slab with the demo's study on every host:
 
@@ -109,7 +110,7 @@ to 3111 MiB; what failed: memory allocation of 71650880 bytes failed".
 
 ## The first frame
 
-`viewer/e2e/live-slab.perf.ts` (the project `perf`) opens the demo on `?scene=slab3d` and times
+`e2e/live-slab.perf.ts` (the project `perf`) opens the demo on `?scene=slab3d` and times
 Run to the first frame on the slice at mid-height (the mesher, the setup and output time 0). Gate:
 60 s on the machine's GPU.
 
@@ -120,8 +121,9 @@ Run to the first frame on the slice at mid-height (the mesher, the setup and out
 
 ## Reproduce
 
-Every command from the root of the repository. The browser build and its host (the wasm
-dependencies of `scripts/deps/build-wasi.sh`, then `scripts/wasm/build.sh`):
+The browser build and its host, from the root of the simulator's checkout
+([matthiaskoenig/voxstrata](https://github.com/matthiaskoenig/voxstrata); the wasm dependencies
+of `scripts/deps/build-wasi.sh`, then `scripts/wasm/build.sh`):
 
 ```bash
 CARGO_TARGET_DIR=target/wasm/host cargo test --manifest-path wasm/host/Cargo.toml \
@@ -129,12 +131,13 @@ CARGO_TARGET_DIR=target/wasm/host cargo test --manifest-path wasm/host/Cargo.tom
 npm test --prefix wasm/js                   # slab_meshes_in_node: the 150 um slab in Node
 ```
 
-The timing gates of the viewer (`npm ci --prefix viewer` first; the hardware GPU if Chromium finds
-one, SwiftShader otherwise; `SLIDESIM_PERF_BACKEND=swiftshader` forces it):
+The timing gates of the viewer, from the root of this repository (`npm ci` first; the hardware
+GPU if Chromium finds one, SwiftShader otherwise; `VOXSTRATA_PERF_BACKEND=swiftshader` forces
+it):
 
 ```bash
-npm run e2e:perf --prefix viewer            # the slice on 10^6 tetrahedra, the slab's first frame
-SLIDESIM_PERF_TALL_MINUTES=30 npm run e2e:perf --prefix viewer   # the 150 um slab for 30 min
+npm run e2e:perf            # the slice on 10^6 tetrahedra, the slab's first frame
+VOXSTRATA_PERF_TALL_MINUTES=30 npm run e2e:perf  # the 150 um slab for 30 min
 ```
 
 The runs of this page were confined to the least busy CPUs with `taskset -c` and `nice -n 10`

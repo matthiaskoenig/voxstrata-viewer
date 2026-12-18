@@ -22,8 +22,8 @@ import type { Update } from '../src/source/updates'
 import type { RunInfo } from '../src/source/types'
 
 /**
- * A worker of the protocol of docs/demo/lobule/worker.mjs whose messages the test posts: it writes
- * the run into an outbox and posts its files, then how far it is written.
+ * A worker of the protocol of docs/showcase/lobule/worker.mjs whose messages the test posts: it
+ * writes the run into an outbox and posts its files, then how far it is written.
  */
 class FakeWorker implements LiveWorker {
   private readonly target = new EventTarget()

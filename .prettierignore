@@ -4,3 +4,7 @@ package-lock.json
 test-results
 playwright-report
 bench-results.json
+docs
+site
+.cache
+target

@@ -361,7 +361,7 @@ describe('a run in the browser on voxels', () => {
   })
 })
 
-/** A worker of the protocol of docs/demo/lobule/worker.mjs whose messages the test posts. */
+/** A worker of the protocol of docs/showcase/lobule/worker.mjs whose messages the test posts. */
 class FakeWorker implements LiveWorker {
   private readonly target = new EventTarget()
 

@@ -1,12 +1,12 @@
 // The source of a run in the browser: the store the simulation worker of the lobule demo
-// (docs/demo/lobule/worker.mjs) writes, held in memory (memory-store.ts) and read as any result/4
-// store is (zarr.ts). The worker writes the mesh of a run, then each output time, then the end
-// (src/live/result4-writer.ts) into an `Outbox` and posts what it wrote as a `chunks` message, its
-// buffers moved, then a `written` message: the output times the store holds complete, and the
+// (docs/showcase/lobule/worker.mjs) writes, held in memory (memory-store.ts) and read as any
+// result/4 store is (zarr.ts). The worker writes the mesh of a run, then each output time, then the
+// end (src/live/result4-writer.ts) into an `Outbox` and posts what it wrote as a `chunks` message,
+// its buffers moved, then a `written` message: the output times the store holds complete, and the
 // state of the run. The source opens at the first `written` (the mesh, no output time yet), and
 // reads its store again at each next: its `updates` are the worker's `written` messages, `failed`
-// for an error it posts, `stopped` when the source is closed before the end. Beside them the
-// worker posts what the page's panel shows of the run (`meshed`, `progress`, `done`).
+// for an error it posts, `stopped` when the source is closed before the end. Beside them the worker
+// posts what the page's panel shows of the run (`meshed`, `progress`, `done`).
 import { LIVE_HREF } from './location'
 import {
   MemoryStore,

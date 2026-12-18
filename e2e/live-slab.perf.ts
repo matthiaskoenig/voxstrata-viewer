@@ -9,7 +9,7 @@
 // machine's GPU (e2e/gpu-browser.ts); on SwiftShader (no GPU, or
 // `VOXSTRATA_PERF_BACKEND=swiftshader`) the first frame's time is printed and not gated, as
 // e2e/live.spec.ts records it in CI. Firefox is Playwright's (`npx playwright install firefox`),
-// without it its run is skipped. The bundle of scripts/wasm/bundle.sh is made here, where the
+// without it its run is skipped. The bundle of scripts/bundle.sh is made here, where the
 // browser build exists. 2 kernel workers, for the CPU rules (docs/development.md).
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'

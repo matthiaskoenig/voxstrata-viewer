@@ -36,19 +36,19 @@ Verdict:
   `{vendor: intel, architecture: gen-12lp, fallback: false}`, WebGL renderer "ANGLE (Intel,
   Vulkan 1.4.318 (Intel(R) UHD Graphics 770 (ADL-S GT1)), Intel open-source Mesa driver)": the
   integrated GPU, the weakest a viewer is likely to meet.
-- **SwiftShader:** the flags of `viewer/playwright.config.ts` (as CI); adapter
+- **SwiftShader:** the flags of `playwright.config.ts` (as CI); adapter
   `{vendor: google, architecture: swiftshader, fallback: true}`.
-- **Data:** `fixtureBox3d` (`viewer/scripts/fixture-result.ts`), the cube [0, 600]^3 um, `6 n^3`
+- **Data:** `fixtureBox3d` (`scripts/fixture-result.ts`), the cube [0, 600]^3 um, `6 n^3`
   Kuhn tetrahedra, at `n = 70` (2,058,000 tetrahedra, 357,911 vertices) and `n = 55` (998,250,
   175,616); S and P linear, one cell value per tetrahedron, 4 output times, the facet tags
   `portal_wall` (x = 0) and `central_wall` (x = 600 um); served over HTTP as result/2 stores.
 - **Candidates**, all on an 800 x 600 CSS px canvas at device-pixel ratio 1:
-  - **A**: `viewer/src/slice/slice.ts` `sliceTets` in a Web Worker holding a copy of the
+  - **A**: `src/slice/slice.ts` `sliceTets` in a Web Worker holding a copy of the
     tetrahedra and facets; the slice's points, triangles and the cut of the facets uploaded into
     buffers which only grow, drawn by the viewer's mesh pass (4x multisampled, exact P1 colours)
     and line pass (the outlines with their halos), the counts as indirect arguments; a time step
     interpolates the new field at the slice's points (`sliceValues`) without slicing again.
-  - **B**: `viewer/src/slice/slice.wgsl` and `gpu-slice.ts`: the tetrahedra on the GPU (f32,
+  - **B**: `src/slice/slice.wgsl` and `gpu-slice.ts`: the tetrahedra on the GPU (f32,
     relative to the mesh's centre), one invocation per tetrahedron appends a slot of 4 points,
     their edges and weights (an atomic add to the vertex count of the indirect draw), a gather
     pass normalises the field (or the cell value per triangle) at the points, one invocation per
@@ -59,7 +59,7 @@ Verdict:
     tags as lines), a `vtkColorTransferFunction` of the viewer's viridis table, the scalars
     interpolated before the mapping (exact P1), a parallel camera, its WebGL2 view; **C-webgpu**
     the same in its WebGPU view.
-- **Measured** (`viewer/bench/slice.ts`), from the call to the frame done on the GPU
+- **Measured** (`bench/slice.ts`), from the call to the frame done on the GPU
   (`onSubmittedWorkDone`; for WebGL a read of one pixel), in ms, the median of the samples:
   **load**: the store opened (mesh, cells, tags, the first field) and the candidate set up, 20
   times; **first slice**: the slice at mid-height drawn after each load, 20 times; **slider
@@ -163,13 +163,12 @@ through vertices, edges and faces) check it, and the GPU slice against it throug
 
 ## Rerun
 
-Local only (`viewer/bench/README.md`), confined as the runs of this page were: once the machine
+Local only (`bench/README.md`), confined as the runs of this page were: once the machine
 has room (a 1-minute load below 16 and 12 GB free; the runs above waited for a load below 10), on
 the idle CPUs (`IDLE`, a `taskset` list such as `0-7,11,13-19`), in a scope whose memory is capped,
 one browser at a time:
 
 ```bash
-cd viewer
 systemd-run --user --scope -q -p MemoryMax=24G -p MemorySwapMax=0 -- \
     taskset -c "$IDLE" nice -n 10 node bench/run.ts    # hardware and SwiftShader, n = 70 and 55
 systemd-run --user --scope -q -p MemoryMax=24G -p MemorySwapMax=0 -- \

@@ -1,22 +1,21 @@
-// The viewer's page of the site (docs/viewer/app) in Chromium, as scripts/viewer/bundle.sh
+// The viewer's page of the site (docs/showcase/app) in Chromium, as scripts/bundle.sh
 // assembles it and GitHub Pages serves it, with a synthetic store as its example (the docs
 // workflow bundles a run of voxstrata): it opens its example by default, on S and P at the time
 // its page names, the store and the slide of its URL parameters otherwise (at their first time,
 // the slide's tiles drawn), takes the colour scheme of the
 // documentation's palette (its own site's, also inside the element's shadow root, so in the
 // built bundle), and holds at 390 px without horizontal scroll. The page of the 3D example
-// (docs/viewer/app3d) opens its store in the 3D view, cut at mid-height, at the same time, and
+// (docs/showcase/app3d) opens its store in the 3D view, cut at mid-height, at the same time, and
 // on the slice at mid-height one click (or `?view=2d`) away: the 3D fixture, or the store of
 // `voxstrata run` of testdata/studies/lobules3d/viewer_example.study.json which
 // VOXSTRATA_VIEWER_SITE3D_STORE names (its result.zarr), as the docs workflow bundles it. The page
-// of the vessel tree example (docs/viewer/vessels) opens its store in the 3D view on SI at 300 s,
+// of the vessel tree example (docs/showcase/vessels) opens its store in the 3D view on SI at 300 s,
 // cut across z through the terminal beads: the store of the release which
 // VOXSTRATA_VIEWER_SITE_VESSELS_STORE names (its result.zarr), else a 3D fixture of its times and
-// walls. The page of the voxel example (docs/viewer/voxel) is the one viewer on a result/5 store:
+// walls. The page of the voxel example (docs/showcase/voxel) is the one viewer on a result/5 store:
 // it opens its run (the docs workflow's, VOXSTRATA_VIEWER_SITE_VOXEL_STORE, else a fixture) in the
 // 3D view's volume with its record, and a store of another origin by `?result=`.
 // The site is served under /voxstrata/, as GitHub Pages serves a project site.
-import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,7 +25,7 @@ import { fixtureBox3d, fixtureGrid, writeFixtureResult } from '../scripts/fixtur
 import { SLIDE_UM_PER_PX, writeFixtureSlide, type Rgb } from '../scripts/fixture-slide'
 import { exampleProvenance, fixtureVoxel, type VoxelFixture } from '../scripts/fixture-voxel'
 import { serve, type Served } from '../scripts/serve'
-import { REPO } from './live-site'
+import { bundle } from './live-site'
 import { tagColour, tagNamesOf } from '../src/gpu/style'
 import { box3 } from '../src/slice/plane'
 import { openZarrResult } from '../src/source/zarr'
@@ -55,7 +54,7 @@ const VESSELS_SIDE = 21_000
 
 /** The output times of the example, and of the other store, s. */
 const EXAMPLE_TIMES = [0, 480, 960, 1440]
-/** The time (s) and the variables the pages open their example at (docs/viewer/app*). */
+/** The time (s) and the variables the pages open their example at (docs/showcase/app*). */
 const EXAMPLE_TIME = 960
 const EXAMPLE_VARS = ['S', 'P']
 /** What the panels show of an example of `times` as it opens. */
@@ -89,7 +88,7 @@ test.beforeAll(async () => {
     times: EXAMPLE_TIMES,
     written: EXAMPLE_TIMES.length,
   })
-  await bundle(join(site, 'viewer'), 'app', example)
+  await bundle(site, 'app', [`example=${example}`], BUNDLE_MS)
   const example3d =
     process.env[SITE3D_STORE_ENV] ??
     (await fixtureBox3d(join(dir, 'example3d'), {
@@ -97,7 +96,7 @@ test.beforeAll(async () => {
       times: EXAMPLE_TIMES,
       written: EXAMPLE_TIMES.length,
     }))
-  await bundle(join(site, 'viewer'), 'app3d', example3d)
+  await bundle(site, 'app3d', [`example=${example3d}`], BUNDLE_MS)
   const vessels =
     process.env[VESSELS_STORE_ENV] ??
     (await fixtureBox3d(join(dir, 'vessels'), {
@@ -108,7 +107,7 @@ test.beforeAll(async () => {
       written: VESSELS_TIMES.length,
       walls: VESSELS_WALLS.map((name, k) => ({ name, i: 2 * k + 1 })),
     }))
-  await bundle(join(site, 'viewer'), 'vessels', vessels)
+  await bundle(site, 'vessels', [`example=${vessels}`], BUNDLE_MS)
   const voxel =
     process.env[VOXEL_STORE_ENV] ??
     (await (async () => {
@@ -133,7 +132,7 @@ test.beforeAll(async () => {
       })
       return store
     })())
-  await bundle(join(site, 'viewer'), 'voxel', voxel)
+  await bundle(site, 'voxel', [`example=${voxel}`], BUNDLE_MS)
   await writeFixtureResult(join(site, 'stores/other'), {
     ...grid,
     times: OTHER_TIMES,
@@ -173,33 +172,17 @@ test.afterAll(async () => {
 })
 
 /**
- * Runs scripts/viewer/bundle.sh: the page `page` of docs/viewer with `store` into the viewer's
- * folder `dir` of a site, and the further stores `runs` (`<name>=<result.zarr>`) beside it. At the
- * time limit it gets TERM: it runs in a process group of its own (scripts/lib/proc.sh), whose
- * cleanup ends the build with it.
+ * Where the link `name` of a page leads, resolved against the page's address: the links of the
+ * showcase's headers lead to the overview, the site's first page.
  */
-async function bundle(
-  dir: string,
-  page: string,
-  store: string,
-  runs: string[] = [],
-): Promise<void> {
-  const child = spawn(join(REPO, 'scripts/viewer/bundle.sh'), [dir, page, store, ...runs], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  let output = ''
-  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()))
-  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()))
-  const timer = setTimeout(() => child.kill('SIGTERM'), BUNDLE_MS)
-  const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((done) => {
-    child.on('close', (c, s) => {
-      done([c, s])
-    })
-  })
-  clearTimeout(timer)
-  if (code !== 0) {
-    throw new Error(`bundle.sh failed (${String(code ?? signal)}):\n${output}`)
-  }
+async function linkTarget(page: Page, name: string): Promise<string> {
+  const href = await page.getByRole('link', { name }).getAttribute('href')
+  return new URL(href ?? '', page.url()).href
+}
+
+/** The address of the site's first page (served under /voxstrata/), with `hash`. */
+function siteUrl(page: Page, hash: string): string {
+  return new URL(`/voxstrata/${hash}`, page.url()).href
 }
 
 // No console errors, page errors or failed responses in any test.
@@ -227,7 +210,7 @@ async function openPage(
   query = '',
   drawn = exampleDrawn(EXAMPLE_TIMES),
 ): Promise<void> {
-  await page.goto(`${server.url}voxstrata/viewer/app/${query}`)
+  await page.goto(`${server.url}voxstrata/showcase/app/${query}`)
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready')
   await expect(viewer).toHaveAttribute('data-drawn', drawn)
@@ -245,7 +228,7 @@ test('site_page_opens_its_example', async ({ page }) => {
   await openPage(page)
   await expect(page).toHaveTitle('Viewer - voxstrata')
   await expect(page.locator('body > header h1')).toHaveText('Viewer')
-  await expect(page.getByRole('link', { name: 'about the viewer' })).toHaveAttribute('href', '../')
+  expect(await linkTarget(page, 'about the viewer')).toBe(siteUrl(page, ''))
   await expect(page.locator('.head .status')).toHaveText(`${String(EXAMPLE_TIMES.length)} times`)
   await expect(page.getByRole('slider', { name: 'Time' })).toHaveValue(
     String(EXAMPLE_TIMES.indexOf(EXAMPLE_TIME)),
@@ -290,10 +273,10 @@ test('site_page_opens_the_store_and_slide_of_its_url', async ({ page }) => {
 
 test('site_page_opens_a_store_of_its_form_as_a_reload_shows_it', async ({ page }) => {
   // the example cannot be opened: the form asks for another store
-  await page.route('**/viewer/app/example/result.zarr/zarr.json', (route) =>
+  await page.route('**/showcase/app/example/result.zarr/zarr.json', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '{' }),
   )
-  await page.goto(`${server.url}voxstrata/viewer/app/`)
+  await page.goto(`${server.url}voxstrata/showcase/app/`)
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'error')
   const other = `${server.url}voxstrata/stores/other/result.zarr`
@@ -379,16 +362,13 @@ for (const scheme of ['light', 'dark'] as const) {
 test('site_3d_example_opens', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })
-  const store = await openZarrResult(`${server.url}voxstrata/viewer/app3d/example/result.zarr`)
+  const store = await openZarrResult(`${server.url}voxstrata/showcase/app3d/example/result.zarr`)
   const bounds = box3(store.mesh.vertices)
   const mid = Math.round(((bounds.min[2] + bounds.max[2]) / 2) * 10) / 10
-  await page.goto(`${server.url}voxstrata/viewer/app3d/?view=2d`)
+  await page.goto(`${server.url}voxstrata/showcase/app3d/?view=2d`)
   await expect(page).toHaveTitle('3D example - Viewer - voxstrata')
   await expect(page.locator('body > header h1')).toHaveText('Viewer, 3D example')
-  await expect(page.getByRole('link', { name: 'about the 3D example' })).toHaveAttribute(
-    'href',
-    '../#the-3d-example',
-  )
+  expect(await linkTarget(page, 'about the 3D example')).toBe(siteUrl(page, '#the-3d-example'))
   // its store on the slice across z at mid-height, S and P at the example's time
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready')
@@ -424,10 +404,10 @@ test('site_3d_example_opens', async ({ page }) => {
 test('the 3D example opens in the 3D view', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })
-  const store = await openZarrResult(`${server.url}voxstrata/viewer/app3d/example/result.zarr`)
+  const store = await openZarrResult(`${server.url}voxstrata/showcase/app3d/example/result.zarr`)
   const bounds = box3(store.mesh.vertices)
   const mid = Math.round(((bounds.min[2] + bounds.max[2]) / 2) * 10) / 10
-  await page.goto(`${server.url}voxstrata/viewer/app3d/`)
+  await page.goto(`${server.url}voxstrata/showcase/app3d/`)
   // S and P at the example's time, in the 3D view cut at mid-height, the side below kept
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready')
@@ -487,14 +467,13 @@ test('the 3D example opens in the 3D view', async ({ page }) => {
 test('the vessel example opens in the 3D view', async ({ page }) => {
   test.setTimeout(180_000)
   await page.setViewportSize({ width: 1280, height: 800 })
-  const store = await openZarrResult(`${server.url}voxstrata/viewer/vessels/example/result.zarr`)
+  const store = await openZarrResult(`${server.url}voxstrata/showcase/vessels/example/result.zarr`)
   expect(Array.from(store.times)).toEqual(VESSELS_TIMES)
-  await page.goto(`${server.url}voxstrata/viewer/vessels/`)
+  await page.goto(`${server.url}voxstrata/showcase/vessels/`)
   await expect(page).toHaveTitle('Vessel tree example - Viewer - voxstrata')
   await expect(page.locator('body > header h1')).toHaveText('Viewer, vessel tree example')
-  await expect(page.getByRole('link', { name: 'about the vessel tree example' })).toHaveAttribute(
-    'href',
-    '../#the-vessel-tree-example',
+  expect(await linkTarget(page, 'about the vessel tree example')).toBe(
+    siteUrl(page, '#the-vessel-tree-example'),
   )
   // the MRI signal SI of the cells at 300 s (the fixture, which has none, on its first
   // variable), in the 3D view cut by the plane of the page, the side below kept
@@ -561,7 +540,7 @@ test('the voxel example opens in the one viewer', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   // on GitHub Pages: a shard's index is read by a suffix range, not by a HEAD's gzipped length
-  await page.goto(`${pages.url}voxstrata/viewer/voxel/`)
+  await page.goto(`${pages.url}voxstrata/showcase/voxel/`)
   await shown(page)
   // the page's own view, out of the URL
   expect(new URL(page.url()).search).toBe('')
@@ -570,7 +549,7 @@ test('the voxel example opens in the one viewer', async ({ page }) => {
 test('the voxel example shows the record of its run', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto(`${pages.url}voxstrata/viewer/voxel/`)
+  await page.goto(`${pages.url}voxstrata/showcase/voxel/`)
   await shown(page)
   // the record of the run: its wall time, its phases and its batches' runtimes (each of the bile
   // study: its two fields, of two phases, are two batches)
@@ -587,9 +566,9 @@ test('the voxel page opens a store of another origin', async ({ page }) => {
   // host of the stores): the shard's index by an explicit range, which needs no CORS preflight
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })
-  const store = `${server.url}voxstrata/viewer/voxel/example/result.zarr`
+  const store = `${server.url}voxstrata/showcase/voxel/example/result.zarr`
   await page.goto(
-    `${pages.url}voxstrata/viewer/voxel/?result=${encodeURIComponent(store)}${VOXEL_VIEW}`,
+    `${pages.url}voxstrata/showcase/voxel/?result=${encodeURIComponent(store)}${VOXEL_VIEW}`,
   )
   await shown(page)
 })
@@ -600,10 +579,7 @@ test('the voxel page opens a store of another origin', async ({ page }) => {
  */
 async function shown(page: Page): Promise<void> {
   await expect(page).toHaveTitle('Voxel example - Viewer - voxstrata')
-  await expect(page.getByRole('link', { name: 'about voxel results' })).toHaveAttribute(
-    'href',
-    '../#voxel-results',
-  )
+  expect(await linkTarget(page, 'about voxel results')).toBe(siteUrl(page, '#voxel-results'))
   await expect(page.locator('voxstrata-viewer')).toHaveCount(1)
   const viewer = page.locator('voxstrata-viewer .viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })

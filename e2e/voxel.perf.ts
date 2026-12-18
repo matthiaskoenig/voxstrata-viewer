@@ -2,7 +2,7 @@
 // "Budgets and gates") in the one viewer's shell (index.html, ResultViewer.vue), on this machine's
 // GPU, on the stores of a hepatobiliary run read from a local server: `VOXSTRATA_VOXEL_STORE` (the
 // run of set 10 at 200 um) and `VOXSTRATA_VOXEL_STORE_100` (at 100 um), by default the reference
-// runs in /datam2/workspaces/slidesim-reference (docs/viewer.md, "The reference runs"). Skipped
+// runs in /datam2/workspaces/slidesim-reference (docs/index.md, "The reference runs"). Skipped
 // where a store is not there. On SwiftShader the numbers are printed, not gated.
 //
 // Four panels (the agent in blood, cells, bile and the MRI) in two scenes, as every panel follows
