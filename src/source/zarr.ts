@@ -11,6 +11,7 @@
 // (read when asked for): zarr-info.ts.
 import * as zarr from 'zarrita'
 import { fileTitle } from '../ui/format'
+import { open, whole, type Fail, type Root, type Store } from './arrays'
 import type { RequestFetch } from './index-fetch'
 import {
   LIVE_HREF,
@@ -54,10 +55,6 @@ export interface ZarrSourceOptions {
   kind?: 'store' | 'live'
 }
 
-type Store = zarr.AsyncReadable
-type Root = zarr.Location<Store>
-type Dtype = 'float64' | 'uint8' | 'uint16' | 'uint32' | 'uint64'
-
 /**
  * Opens the result/4 store at `location` (the directory `result.zarr`: its URL, relative to the
  * page in a browser, or its folder; or a store the page holds, as a run in the browser writes it,
@@ -73,6 +70,7 @@ export async function openZarrResult(
   const { store } = reader
   // a run in the browser is named as such, not as the memory it is held in
   const href = kind === 'live' ? LIVE_HREF : reader.href
+  const fail = failOf(href)
   const readMeta = async (): Promise<ResultMeta> =>
     meshMeta(await readRoot({ ...reader, href }, 'result/4 store'), href)
   const root = zarr.root(store)
@@ -82,17 +80,17 @@ export async function openZarrResult(
   const dim = meta.dimension
   const access: StoreAccess = {
     group: (path, fresh) => groupAttributes(store, href, path, fresh),
-    array: (path) => open(root, href, path, 'float64', [null]),
-    error: (message) => storeError(href, message),
+    array: (path) => open(root, fail, path, 'float64', [null]),
+    error: fail,
   }
   const [times, vertices, cellVertices, element, cellElement, flow, vessels, properties] =
     await Promise.all([
-      whole(root, href, 'time', 'float64', [T]),
-      whole(root, href, 'mesh/vertices', 'float64', [null, dim]),
-      whole(root, href, 'mesh/cells', 'uint32', [null, dim + 1]),
-      whole(root, href, 'mesh/element', 'uint64', [null]),
-      whole(root, href, 'cells/element', 'uint64', [null]),
-      meta.flow ? readFlow(root, href, dim) : undefined,
+      whole(root, fail, 'time', 'float64', [T]),
+      whole(root, fail, 'mesh/vertices', 'float64', [null, dim]),
+      whole(root, fail, 'mesh/cells', 'uint32', [null, dim + 1]),
+      whole(root, fail, 'mesh/element', 'uint64', [null]),
+      whole(root, fail, 'cells/element', 'uint64', [null]),
+      meta.flow ? readFlow(root, fail, dim) : undefined,
       meta.vessels ? readVessels(store, root, href) : undefined,
       meta.properties ? readProperties(access) : undefined,
     ])
@@ -118,9 +116,9 @@ export async function openZarrResult(
   const tagged = await Promise.all(
     meta.tags.map(async ({ name, dim: of }): Promise<CellTag | FacetTag> => {
       if (of === dim)
-        return { name, cells: await whole(root, href, `mesh/tags/${name}`, 'uint32', [null]) }
+        return { name, cells: await whole(root, fail, `mesh/tags/${name}`, 'uint32', [null]) }
       const path = `mesh/facets/${name}`
-      return { name, vertices: await whole(root, href, path, 'uint32', [null, dim]) }
+      return { name, vertices: await whole(root, fail, path, 'uint32', [null, dim]) }
     }),
   )
   const mesh: Mesh = {
@@ -133,7 +131,7 @@ export async function openZarrResult(
   }
 
   const rows = async (path: string, n: number, chunks?: number[]) =>
-    [path, await open(root, href, path, 'float64', [T, n], chunks)] as const
+    [path, await open(root, fail, path, 'float64', [T, n], chunks)] as const
   const fields = new Map(await Promise.all(meta.fields.map(({ id }) => rows(`fields/${id}`, V))))
   const cells = new Map(await Promise.all(meta.cell_values.map((n) => rows(`cells/${n}`, C))))
   const extents = new Map(
@@ -269,6 +267,11 @@ function storeError(href: string, message: string): Error {
   return new Error(`the result/4 store at ${href}: ${message}`)
 }
 
+/** The refusals of the arrays of the result/4 store at `href`. */
+function failOf(href: string): Fail {
+  return (message) => storeError(href, message)
+}
+
 /** The root attributes of `root`, checked to be result/4 as far as the source relies on them. */
 function meshMeta(root: RootNode, href: string): ResultMeta {
   const meta = root.attributes as Partial<ResultMeta>
@@ -348,25 +351,26 @@ async function groupAttributes(
 }
 
 /** The steady perfusion `flow/`; its shapes checked by the caller. */
-async function readFlow(root: Root, href: string, dim: number): Promise<Flow> {
+async function readFlow(root: Root, fail: Fail, dim: number): Promise<Flow> {
   const [pressure, velocity] = await Promise.all([
-    whole(root, href, 'flow/pressure', 'float64', [null]),
-    whole(root, href, 'flow/velocity', 'float64', [null, dim]),
+    whole(root, fail, 'flow/pressure', 'float64', [null]),
+    whole(root, fail, 'flow/velocity', 'float64', [null, dim]),
   ])
   return { pressure, velocity }
 }
 
 /** The vessel trees `vessels/`, checked to be of one length. */
 async function readVessels(store: Store, root: Root, href: string): Promise<Vessels> {
+  const fail = failOf(href)
   const { trees } = await groupAttributes(store, href, 'vessels')
   if (!Array.isArray(trees) || !trees.every((name) => typeof name === 'string')) {
     throw storeError(href, 'vessels has no attribute trees, the names of the trees')
   }
   const [start, end, radius, tree] = await Promise.all([
-    whole(root, href, 'vessels/start', 'float64', [null, 3]),
-    whole(root, href, 'vessels/end', 'float64', [null, 3]),
-    whole(root, href, 'vessels/radius', 'float64', [null]),
-    treeIndices(root, href),
+    whole(root, fail, 'vessels/start', 'float64', [null, 3]),
+    whole(root, fail, 'vessels/end', 'float64', [null, 3]),
+    whole(root, fail, 'vessels/radius', 'float64', [null]),
+    treeIndices(root, fail),
   ])
   const n = radius.length
   if (start.length !== 3 * n || end.length !== 3 * n || tree.length !== n) {
@@ -389,73 +393,16 @@ async function readVessels(store: Store, root: Root, href: string): Promise<Vess
 }
 
 /** `vessels/tree`, of any unsigned integer type of 32 bits at most, as 32-bit indices. */
-async function treeIndices(root: Root, href: string): Promise<Uint32Array> {
+async function treeIndices(root: Root, fail: Fail): Promise<Uint32Array> {
   const path = 'vessels/tree'
   let array: zarr.Array<zarr.DataType, Store>
   try {
     array = await zarr.open.v3(root.resolve(path), { kind: 'array' })
   } catch (error) {
-    throw storeError(href, `cannot open ${path}: ${String(error)}`)
+    throw fail(`cannot open ${path}: ${String(error)}`)
   }
   for (const dtype of ['uint8', 'uint16', 'uint32'] as const) {
-    if (array.is(dtype)) return Uint32Array.from(await whole(root, href, path, dtype, [null]))
+    if (array.is(dtype)) return Uint32Array.from(await whole(root, fail, path, dtype, [null]))
   }
-  throw storeError(href, `${path} is ${array.dtype}, not an unsigned integer of 8 to 32 bits`)
-}
-
-/** The array `path` of type `dtype`, its shape checked against `shape` (`null`: any size). */
-async function open<D extends Dtype>(
-  root: Root,
-  href: string,
-  path: string,
-  dtype: D,
-  shape: (number | null)[],
-  chunks?: number[],
-): Promise<zarr.Array<D, Store>> {
-  let array: zarr.Array<zarr.DataType, Store>
-  try {
-    array = await zarr.open.v3(root.resolve(path), { kind: 'array' })
-  } catch (error) {
-    throw storeError(href, `cannot open ${path}: ${String(error)}`)
-  }
-  const fits =
-    array.shape.length === shape.length && shape.every((n, i) => n === null || n === array.shape[i])
-  if (!array.is(dtype) || !fits) {
-    const expected = shape.map((n) => (n === null ? '_' : String(n))).join(', ')
-    throw storeError(
-      href,
-      `${path} is ${array.dtype} [${array.shape.join(', ')}], not ${dtype} [${expected}]`,
-    )
-  }
-  if (chunks?.some((n, i) => n !== array.chunks[i])) {
-    throw storeError(
-      href,
-      `${path} has chunks [${array.chunks.join(', ')}], not [${chunks.join(', ')}]: ` +
-        'it was written by another version of voxstrata, rerun it',
-    )
-  }
-  // `is` narrows to zarrita's `NarrowDataType<DataType, D>`, which is `D` itself for these types
-  return array as zarr.Array<D, Store>
-}
-
-const EMPTY = {
-  float64: () => new Float64Array(0),
-  uint8: () => new Uint8Array(0),
-  uint16: () => new Uint16Array(0),
-  uint32: () => new Uint32Array(0),
-  uint64: () => new BigUint64Array(0),
-}
-
-/** The whole array `path`, flattened row-major. */
-async function whole<D extends Dtype>(
-  root: Root,
-  href: string,
-  path: string,
-  dtype: D,
-  shape: (number | null)[],
-): Promise<zarr.TypedArray<D>> {
-  const array = await open(root, href, path, dtype, shape)
-  // zarrita cannot read an array of no elements (`cells/element` of a study without cells)
-  if (array.shape.includes(0)) return EMPTY[dtype]() as zarr.TypedArray<D>
-  return (await zarr.get(array)).data
+  throw fail(`${path} is ${array.dtype}, not an unsigned integer of 8 to 32 bits`)
 }
