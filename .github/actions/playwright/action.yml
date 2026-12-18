@@ -20,7 +20,7 @@ runs:
 
     - name: Restore the browsers
       id: cache
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/ms-playwright
         key: ${{ steps.key.outputs.key }}
@@ -35,7 +35,7 @@ runs:
       # repository's 10 GB of caches. The first job of a run to get here saves them; the others
       # then warn that the entry exists.
       if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: ~/.cache/ms-playwright
         key: ${{ steps.key.outputs.key }}

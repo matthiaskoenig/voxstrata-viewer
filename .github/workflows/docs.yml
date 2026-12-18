@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -48,7 +48,7 @@ jobs:
         # pins, checked when they were fetched. Saved by main only, as the Playwright browsers;
         # pull requests read main's entry and fetch nothing while the pins are unchanged.
         id: showcase
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/showcase
           key: showcase-${{ hashFiles('showcase.lock.json', 'scripts/showcase.mjs') }}
@@ -59,7 +59,7 @@ jobs:
         run: node scripts/showcase.mjs "$RUNNER_TEMP/showcase"
       - name: Save the showcase's stores
         if: github.ref == 'refs/heads/main' && steps.showcase.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/showcase
           key: ${{ steps.showcase.outputs.cache-primary-key }}
@@ -89,7 +89,7 @@ jobs:
         run: npx playwright test e2e/site.spec.ts --project e2e
       - name: Upload the tests' results
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-site
           path: test-results
