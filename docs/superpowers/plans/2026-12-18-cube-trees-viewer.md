@@ -57,8 +57,9 @@ in matthiaskoenig/voxstrata. voxstrata's part (the `serve-1` listing, the stores
 2. A quantity with values that are not finite, or zero and negative ones on a log scale (`flows`
    can be 0 at a root, `pressure_drops` negative): those edges take their tree's colour and the
    range ignores them; the colour bar never shows NaN or Infinity.
-3. Trees hidden: the automatic range is over the shown trees only, and all trees hidden shows the
-   hull and the terminals alone, without an error.
+3. Trees hidden: the automatic range is over the shown trees only; a hidden tree hides its
+   terminals too (terminals without labels show regardless of the trees), and all trees hidden
+   shows the hull alone, without an error, the terminals' colour bar saying none are shown.
 4. Opening a store while another is loading (the page's set choice changed quickly): the late
    result of the first never replaces the second (the generation guard `App.vue` has for results).
 5. A result store opened after a geometry one in the same page (and the reverse): the view
