@@ -14,8 +14,11 @@ import type { RequestFetch } from './index-fetch'
 import { readerOf, readRoot, type RootNode } from './location'
 import type { GeometrySource, Quantity, StoreLocation, Terminals, Vessels } from './types'
 
-/** The format this source reads; open.ts dispatches on it. */
-const FORMAT = 'geometry/1'
+/**
+ * The format this source reads, the contract's `GEOMETRY`: open.ts dispatches on it and exports it
+ * (defined here, as open.ts imports this module).
+ */
+export const GEOMETRY = 'geometry/1'
 
 export interface GeometrySourceOptions {
   /** The fetch of every request of the store (to count, authenticate or remap them). */
@@ -65,12 +68,15 @@ export async function openGeometrySource(
 ): Promise<GeometrySource> {
   const reader = readerOf(location, options.fetch)
   const { href } = reader
-  const fail: Fail = (message) => new Error(`the ${FORMAT} store at ${href}: ${message}`)
-  const attrs = geometryAttrs(options.root ?? (await readRoot(reader, `${FORMAT} store`)), fail)
+  const fail: Fail = (message) => new Error(`the ${GEOMETRY} store at ${href}: ${message}`)
+  const rootNode = options.root ?? (await readRoot(reader, `${GEOMETRY} store`))
+  const attrs = geometryAttrs(rootNode, fail)
 
   let store: Store & { contents(): { path: string; kind: 'array' | 'group' }[] }
   try {
-    store = await zarr.withConsolidatedMetadata(reader.store, { format: 'v3' })
+    store = await zarr.withConsolidatedMetadata(withRoot(reader.store, rootNode), {
+      format: 'v3',
+    })
   } catch (error) {
     throw fail(
       `its root lists no groups and arrays (consolidated metadata): import it again with this ` +
@@ -211,13 +217,25 @@ export async function openGeometrySource(
   }
 }
 
+/**
+ * `store` with its root `zarr.json` answered from `root`, as read before: the listing is not
+ * fetched a second time (the root of a large store is several MB).
+ */
+function withRoot(store: Store, root: RootNode): Store {
+  const bytes = new TextEncoder().encode(JSON.stringify(root))
+  const get: Store['get'] = (key, options) =>
+    key === '/zarr.json' ? Promise.resolve(bytes) : store.get(key, options)
+  // a sharded array reads its chunks by ranges, where the store reads them
+  return store.getRange ? { get, getRange: store.getRange.bind(store) } : { get }
+}
+
 /** The root attribute `voxstrata`, checked to be geometry/1 as far as the source relies on it. */
 function geometryAttrs(root: RootNode, fail: Fail): GeometryAttrs {
   const attrs = root.attributes.voxstrata as Partial<GeometryAttrs> | undefined
-  if (attrs?.format !== FORMAT) {
+  if (attrs?.format !== GEOMETRY) {
     const found =
       attrs?.format === undefined ? 'no format' : `format ${JSON.stringify(attrs.format)}`
-    throw fail(`${found}, not ${FORMAT}`)
+    throw fail(`${found}, not ${GEOMETRY}`)
   }
   const { dimension, bounds_um: bounds, sources } = attrs as Record<string, unknown>
   const corner = (c: unknown): boolean =>
@@ -229,7 +247,7 @@ function geometryAttrs(root: RootNode, fail: Fail): GeometryAttrs {
     !bounds.every(corner) ||
     !Array.isArray(sources)
   ) {
-    throw fail(`the root attributes are not those of ${FORMAT}`)
+    throw fail(`the root attributes are not those of ${GEOMETRY}`)
   }
   return attrs as GeometryAttrs
 }

@@ -200,6 +200,20 @@ describe('the geometry source of the golden store', () => {
     counted.close()
     await expect(counted.values('edges/length')).rejects.toThrow(/closed/)
   })
+
+  test('opening_asks_for_metadata_only_once_the_root', async () => {
+    const asked: string[] = []
+    const opened = await openStore(`${server.url}${CASE}/`, {
+      fetch: (request: Request) => {
+        asked.push(new URL(request.url).pathname)
+        return fetch(request)
+      },
+    })
+    if (opened.kind !== 'geometry') throw new Error('not a geometry source')
+    opened.close()
+    // the root's listing answers every other node: no zarr.json beside the root's, read once
+    expect(asked.filter((path) => path.endsWith('zarr.json'))).toEqual([`/${CASE}/zarr.json`])
+  })
 })
 
 describe('the geometry stores refused or empty', () => {

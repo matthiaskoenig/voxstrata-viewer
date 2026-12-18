@@ -3,7 +3,7 @@
 // (`voxstrata.contract: 'result/5'`) as a voxel source (voxel.ts), and through openStore a
 // geometry/1 store (`voxstrata.format: 'geometry/1'`) as a geometry source (geometry.ts); anything
 // else is refused, naming what was found.
-import { openGeometrySource } from './geometry'
+import { GEOMETRY, openGeometrySource } from './geometry'
 import type { RequestFetch } from './index-fetch'
 import {
   preVoxstrataContract,
@@ -27,7 +27,7 @@ export const FORMATS_READ = ['result/4', 'result/5'] as const
 const [MESH, VOXEL] = FORMATS_READ
 
 /** The format of a geometry store (`voxstrata import`), the contract's `GEOMETRY`. */
-export const GEOMETRY = 'geometry/1'
+export { GEOMETRY }
 
 export interface OpenResultOptions {
   /** The fetch of every request of the store (to count, authenticate or remap them). */

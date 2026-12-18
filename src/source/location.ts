@@ -84,6 +84,8 @@ export interface RootNode {
   zarr_format: 3
   node_type: 'group'
   attributes: Record<string, unknown>
+  /** The listing of every node below the root (Zarr v3 consolidated metadata), where it has one. */
+  consolidated_metadata?: unknown
 }
 
 /**
@@ -107,7 +109,12 @@ export async function readRoot(reader: StoreReader, what: string): Promise<RootN
     throw new Error(`cannot read the ${what} at ${href}: ${reason}`, { cause: error })
   }
   if (!bytes) throw new Error(`no ${what} at ${href} (no zarr.json)`)
-  let root: { zarr_format?: unknown; node_type?: unknown; attributes?: unknown }
+  let root: {
+    zarr_format?: unknown
+    node_type?: unknown
+    attributes?: unknown
+    consolidated_metadata?: unknown
+  }
   try {
     root = JSON.parse(new TextDecoder().decode(bytes)) as typeof root
   } catch {
@@ -116,7 +123,7 @@ export async function readRoot(reader: StoreReader, what: string): Promise<RootN
   if (root.zarr_format !== 3 || root.node_type !== 'group') {
     throw new Error(`the ${what} at ${href}: the root is not a Zarr v3 group`)
   }
-  const attributes = root.attributes
+  const { attributes, consolidated_metadata } = root
   return {
     zarr_format: 3,
     node_type: 'group',
@@ -124,5 +131,6 @@ export async function readRoot(reader: StoreReader, what: string): Promise<RootN
       typeof attributes === 'object' && attributes !== null && !Array.isArray(attributes)
         ? (attributes as Record<string, unknown>)
         : {},
+    ...(consolidated_metadata !== undefined ? { consolidated_metadata } : {}),
   }
 }
