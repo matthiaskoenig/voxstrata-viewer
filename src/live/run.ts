@@ -6,7 +6,10 @@
 //
 // A stop terminates the simulation worker, also in the middle of a step, which ends its kernel
 // workers too; the next run starts a new one. An error the worker reports leaves it for the next
-// run (it remembers which pools failed).
+// run (it remembers which pools failed). What the panel shows of a step (`meshed`, `progress`,
+// `done`) comes before the step's files (`chunks`) and is taken with them, in the same event as
+// the store: a stop between two messages of the worker leaves the panel's frames those the store
+// holds, which the viewer shows.
 import { reactive, shallowRef, type ShallowRef } from 'vue'
 import {
   formatAmount,
@@ -134,7 +137,14 @@ interface Run {
   time: number | null
   /** The store the worker writes the run into. */
   store: MemoryStore
+  /** What the panel shows of the step whose files come next. */
+  step: PanelMessage | null
+  /** Stops taking the worker's messages. */
+  off: () => void
 }
+
+/** What the panel shows of a step of the run, taken with the step's files. */
+type PanelMessage = Extract<LiveMessage, { type: 'meshed' | 'progress' | 'done' }>
 
 /** "4 cores", "1 core: page not cross-origin isolated". */
 export function modeText({ cores, reason }: LiveMode): string {
@@ -307,6 +317,8 @@ export function useLiveRuns(
       dimension: 2,
       time: null,
       store: new MemoryStore(),
+      step: null,
+      off: () => undefined,
     }
     run = current
     liveRun.inputs = null
@@ -360,8 +372,14 @@ export function useLiveRuns(
             fail(current, error.message)
           },
         )
-        w.onmessage = ({ data }: MessageEvent<LiveMessage>) => {
+        // after the source's own listener (createLiveSource above), also on a worker kept from an
+        // earlier run: a step's files are in the store when the panel takes the step
+        const onMessage = ({ data }: MessageEvent<LiveMessage>) => {
           receive(current, data)
+        }
+        w.addEventListener('message', onMessage)
+        current.off = () => {
+          w.removeEventListener('message', onMessage)
         }
         w.onerror = (event) => {
           event.preventDefault()
@@ -383,14 +401,25 @@ export function useLiveRuns(
 
   function receive(current: Run, data: LiveMessage): void {
     if (run !== current || !current.active) return
-    // the store's files and how far it is written: the live source's
-    if (data.type === 'chunks' || data.type === 'written') return
-    if (data.type !== 'error') {
-      state.mode = data.mode
-      liveRun.mode = data.mode
-      if (data.type === 'meshed' && data.mode.detail) {
-        console.warn(`lobule demo: ${String(data.mode.reason)}: ${data.mode.detail}`)
-      }
+    if (data.type === 'error') {
+      fail(current, data.message)
+    } else if (data.type === 'chunks') {
+      // the step's files, which the live source put into the store: the panel takes the step now
+      const step = current.step
+      current.step = null
+      if (step) take(current, step)
+    } else if (data.type !== 'written') {
+      // how far the store is written is the live source's
+      current.step = data
+    }
+  }
+
+  /** Shows the step `data` of `current`, whose files are in the store. */
+  function take(current: Run, data: PanelMessage): void {
+    state.mode = data.mode
+    liveRun.mode = data.mode
+    if (data.type === 'meshed' && data.mode.detail) {
+      console.warn(`lobule demo: ${String(data.mode.reason)}: ${data.mode.detail}`)
     }
     if (data.type === 'progress' || data.type === 'done') {
       liveRun.stats = data.stats
@@ -406,7 +435,7 @@ export function useLiveRuns(
       state.status = `Meshed in ${data.seconds.toFixed(1)} s: ${meshed(data)}. Running…`
     } else if (data.type === 'progress') {
       current.time = data.time
-      // S as the store holds it, which the worker posted before
+      // S as the store holds it, with the step's files
       let squares = 0
       for (const v of fieldRow(current.store, 'S', data.index)) squares += v * v
       liveRun.frame = {
@@ -422,16 +451,15 @@ export function useLiveRuns(
         transport: data.summary.phases.transport ?? 0,
         total: data.seconds,
       }
-    } else if (data.type === 'done') {
+    } else {
       current.active = false
+      current.off()
       current.worker = null
       liveRun.done = true
       state.phase = 'done'
       if (state.timing) state.timing = { ...state.timing, total: data.seconds }
       const seconds = formatNumber(data.seconds)
       state.status = `Done: ${String(current.minutes)} min simulated in ${seconds} s.`
-    } else {
-      fail(current, data.message)
     }
   }
 
@@ -439,6 +467,7 @@ export function useLiveRuns(
   function fail(current: Run, message: string): void {
     if (run !== current || !current.active) return
     current.active = false
+    current.off()
     current.worker = null
     current.abort.abort()
     current.source?.close('failed')
@@ -456,6 +485,7 @@ export function useLiveRuns(
     const current = run
     if (!current?.active) return
     current.active = false
+    current.off()
     const loading = !current.worker
     current.abort.abort()
     current.source?.close()

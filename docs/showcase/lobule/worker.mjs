@@ -2,12 +2,14 @@
 // compiled modules, the SBML text, the scene and study, the study's name and the kernel workers it
 // asks for; the worker creates the simulation with voxstrata.mjs and writes its result/4 store
 // with the viewer's writer (viewer/voxstrata-live-store.js, src/live/result4-writer.ts): the mesh,
-// then every output time with all fields and cell values, then the end. After each it posts the
-// files it wrote (`chunks`, their buffers moved to the page) and how far the store is written
-// (`written`), which the page's memory store and source take, then what the panel shows
-// (`meshed`, `progress`, `done`); each output time and the end with the bytes of the simulation's
-// wasm memory (its peak so far). The page keeps the worker across runs and stops a run by
-// terminating it, also in the middle of a step, which ends its kernel workers too.
+// then every output time with all fields and cell values, then the end. After each it posts what
+// the panel shows of it (`meshed`, `progress`, `done`; each output time and the end with the bytes
+// of the simulation's wasm memory, its peak so far), then the files it wrote (`chunks`, their
+// buffers moved to the page) and how far the store is written (`written`), which the page's memory
+// store and source take. The panel takes the step with its files (src/live/run.ts), so that a stop
+// between two messages leaves it the output times the store holds. The page keeps the worker
+// across runs and stops a run by terminating it, also in the middle of a step, which ends its
+// kernel workers too.
 //
 // On a cross-origin isolated page the cells of each split step run on a kernel pool (pool.mjs):
 // the kernel workers and this worker together. The pool is kept across runs, made anew for
@@ -121,8 +123,12 @@ function steady(sim) {
   return fixed;
 }
 
-/** Posts the files written into `outbox` since the last call, then how far the store is. */
-function post(outbox, written, state) {
+/**
+ * Posts `step`, what the panel shows of the step, then the files written into `outbox` since the
+ * last call and how far the store is.
+ */
+function post(step, outbox, written, state) {
+  self.postMessage(step);
   const { message, transfer } = outbox.take();
   self.postMessage(message, transfer);
   self.postMessage({ type: "written", written, state });
@@ -164,15 +170,15 @@ self.onmessage = async ({ data }) => {
       quality: {},
       seconds: 0,
     });
-    post(outbox, 0, "running");
-    self.postMessage({
+    const meshed = {
       type: "meshed",
       mode,
       meta,
       elements,
       quality: sim.meshQuality(),
       seconds: (performance.now() - started) / 1000,
-    });
+    };
+    post(meshed, outbox, 0, "running");
     let written = 0;
     for (let index = 0; index !== null; index = sim.step()) {
       const fields = {};
@@ -192,18 +198,17 @@ self.onmessage = async ({ data }) => {
       const frame = { ...progress, type: "frame", fields, cells, totals: sim.totals() };
       writeResult4Frame(outbox, frame, meta);
       written = index + 1;
-      post(outbox, written, "running");
-      self.postMessage({ ...progress, type: "progress" });
+      post({ ...progress, type: "progress" }, outbox, written, "running");
     }
     writeResult4End(outbox, { written, run: sim.runInfo() }, meta);
-    post(outbox, written, "done");
-    self.postMessage({
+    const done = {
       type: "done",
       mode,
       stats: poolStats(before),
       memory: sim.memoryBytes,
       seconds: (performance.now() - started) / 1000,
-    });
+    };
+    post(done, outbox, written, "done");
   } catch (error) {
     // A pool which served a failed run may be broken: the next run makes a new one.
     try {
