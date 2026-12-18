@@ -106,21 +106,21 @@ function triple(v: readonly number[]): string {
 
 /** The inputs of the run, the study first, the cell model last where the run has one. */
 export function inputRows(s: SimulationRecord): InputRow[] {
-  const rows: [string, InputFile | null][] = [
+  const rows: [string, InputFile | null | undefined][] = [
     ['Study', s.study],
     ['Scene', s.scene],
     ['Vessel set', s.vessels],
     ['Cell model', s.cell_model],
   ]
   return rows
-    .filter((r): r is [string, InputFile] => r[1] !== null)
+    .filter((r): r is [string, InputFile] => r[1] != null)
     .map(([role, file]) => ({ role, file, size: formatBytes(file.bytes) }))
 }
 
 /** The engine: its version, its commit (and whether the source had changes), build and CUDA. */
 export function engineFacts(e: EngineRecord): Fact[] {
   const commit: Fact =
-    e.commit === null
+    e.commit == null
       ? { label: 'Commit', value: 'unknown' }
       : {
           label: 'Commit',
@@ -168,13 +168,13 @@ export function compositionFacts(c: CompositionRecord, voxels: VoxelsRecord | un
       value: `${formatVolume(c.blood_um3)} (${formatShare(c.blood_um3, c.tissue_um3)} of the tissue)`,
     },
   ]
-  if (c.bile_um3 !== null) {
+  if (c.bile_um3 != null) {
     facts.push({
       label: 'Bile volume',
       value: `${formatVolume(c.bile_um3)} (${formatShare(c.bile_um3, c.tissue_um3)} of the tissue)`,
     })
   }
-  if (c.secreting_voxels !== null) {
+  if (c.secreting_voxels != null) {
     facts.push({ label: 'Secreting voxels', value: grouped(c.secreting_voxels) })
   }
   if (c.held_voxels > 0 || Object.keys(c.pieces).length === 0) {
@@ -254,7 +254,7 @@ export function phaseRows(r: RuntimesRecord): PhaseRow[] {
 /** The memory the run held at its peak: the host's and each device's. */
 export function memoryFacts(r: RuntimesRecord): Fact[] {
   const facts: Fact[] = []
-  if (r.host_peak_bytes !== null) {
+  if (r.host_peak_bytes != null) {
     facts.push({ label: 'Host memory', value: `${formatBytes(r.host_peak_bytes)} at its peak` })
   }
   r.device_peak_bytes.forEach((bytes, k) => {

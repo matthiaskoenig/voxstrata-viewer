@@ -173,13 +173,16 @@ export interface RunInfo {
   processes: number
   /** The threads of process 0 and where their number came from. */
   threads: { count: number; source: 'cli' | 'env' | 'default' }
-  /** How the mesh is split over the processes. */
+  /**
+   * How the mesh is split over the processes. The imbalance of each kind of vertex is the most over
+   * the fewest of a process: `null` where a process has none and another some; it may be absent.
+   */
   partition: {
     partitioner: string
-    imbalance: { owned_vertices: number | null; halo: number | null }
+    imbalance: { owned_vertices?: number | null; halo?: number | null }
   }
   /** The wall time of process 0 in each phase so far, s; final once `finished` is there. */
-  phases: Record<string, number>
+  phases: Record<string, number | undefined>
   /** When the run started, UTC, `YYYY-MM-DDTHH:MM:SSZ`. */
   started: string
   /** When it finished, UTC; absent for a run which has not (or ended early). */

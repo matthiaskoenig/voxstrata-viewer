@@ -115,17 +115,17 @@ export interface Provenance {
   /** The study as the run loaded it, its defaults filled in: a JSON object. */
   settings: Record<string, unknown>
   run: RunRecord
-  /** `null` while the run has not ended. */
-  runtimes: RuntimesRecord | null
+  /** `null` or absent while the run has not ended. */
+  runtimes?: RuntimesRecord | null
   infrastructure: InfrastructureRecord
 }
 
 export interface SimulationRecord {
   study: InputFile
   scene: InputFile
-  /** `null` for a scene without a vessel set (ideal lobules). */
-  vessels: InputFile | null
-  cell_model: InputFile | null
+  /** `null` or absent for a scene without a vessel set (ideal lobules). */
+  vessels?: InputFile | null
+  cell_model?: InputFile | null
 }
 
 /** An input file of a run. */
@@ -134,14 +134,14 @@ export interface InputFile {
   name: string
   sha256: string
   bytes: number
-  /** The path of its copy under `inputs/` of the store; `null` where it is not stored. */
-  stored: string | null
+  /** The path of its copy under `inputs/` of the store; `null` or absent where it is not stored. */
+  stored?: string | null
 }
 
 export interface EngineRecord {
   version: string
-  commit: string | null
-  dirty: boolean | null
+  commit?: string | null
+  dirty?: boolean | null
   profile: string
   rustc: string
   cuda: boolean
@@ -161,19 +161,19 @@ export interface CompositionRecord {
   tissue_voxels: number
   tissue_um3: number
   blood_um3: number
-  bile_um3: number | null
-  lumen_um3: Record<string, number>
-  pieces: Record<string, number>
-  terminals: Record<string, number>
-  roots: Record<string, number>
+  bile_um3?: number | null
+  lumen_um3: Record<string, number | undefined>
+  pieces: Record<string, number | undefined>
+  terminals: Record<string, number | undefined>
+  roots: Record<string, number | undefined>
   held_voxels: number
-  secreting_voxels: number | null
+  secreting_voxels?: number | null
 }
 
 export interface RunRecord {
   /** UTC, RFC 3339. */
   started_utc: string
-  ended_utc: string | null
+  ended_utc?: string | null
   command: string[]
   threads: number
   ranks: number
@@ -185,10 +185,10 @@ export interface RunRecord {
 
 export interface RuntimesRecord {
   /** The wall time of each phase, s. */
-  phases: Record<string, number>
+  phases: Record<string, number | undefined>
   /** Each batch of fields that step together, in the order of the summary's batches. */
   batches: BatchRuntime[]
-  host_peak_bytes: number | null
+  host_peak_bytes?: number | null
   device_peak_bytes: number[]
 }
 
@@ -217,8 +217,8 @@ export interface DeviceRecord {
   compute_capability: [number, number]
   memory_bytes: number
   driver: string
-  cuda_runtime: string | null
-  nvrtc: string | null
+  cuda_runtime?: string | null
+  nvrtc?: string | null
   /**
    * The physical card's PCI bus id (`0000:41:00.0`) and UUID (`GPU-...`): null where the driver
    * cannot tell them, absent in a store written before they were recorded.
@@ -486,20 +486,20 @@ const object =
   (v) =>
     isObject(v) && Object.entries(shapes).every(([key, shape]) => shape(v[key]))
 
-const INPUT_FILE = object({ name: str, sha256: str, bytes: num, stored: nullable(str) })
+const INPUT_FILE = object({ name: str, sha256: str, bytes: num, stored: optional(nullable(str)) })
 
 /** The shape of each section of the record (`Provenance`). */
-const SECTIONS: { [K in keyof Provenance]: Shape } = {
+const SECTIONS: { [K in keyof Provenance]-?: Shape } = {
   simulation: object({
     study: INPUT_FILE,
     scene: INPUT_FILE,
-    vessels: nullable(INPUT_FILE),
-    cell_model: nullable(INPUT_FILE),
+    vessels: optional(nullable(INPUT_FILE)),
+    cell_model: optional(nullable(INPUT_FILE)),
   }),
   engine: object({
     version: str,
-    commit: nullable(str),
-    dirty: nullable(bool),
+    commit: optional(nullable(str)),
+    dirty: optional(nullable(bool)),
     profile: str,
     rustc: str,
     cuda: bool,
@@ -515,18 +515,18 @@ const SECTIONS: { [K in keyof Provenance]: Shape } = {
     tissue_voxels: num,
     tissue_um3: num,
     blood_um3: num,
-    bile_um3: nullable(num),
+    bile_um3: optional(nullable(num)),
     lumen_um3: numbers,
     pieces: numbers,
     terminals: numbers,
     roots: numbers,
     held_voxels: num,
-    secreting_voxels: nullable(num),
+    secreting_voxels: optional(nullable(num)),
   }),
   settings: isObject,
   run: object({
     started_utc: str,
-    ended_utc: nullable(str),
+    ended_utc: optional(nullable(str)),
     command: list(str),
     threads: num,
     ranks: num,
@@ -535,13 +535,15 @@ const SECTIONS: { [K in keyof Provenance]: Shape } = {
     precision_requested: oneOf('single', 'double'),
     precision_used: oneOf('single', 'double'),
   }),
-  runtimes: nullable(
-    object({
-      phases: numbers,
-      batches: list(object({ fields: list(str), plan_s: num, steps_s: num, output_s: num })),
-      host_peak_bytes: nullable(num),
-      device_peak_bytes: list(num),
-    }),
+  runtimes: optional(
+    nullable(
+      object({
+        phases: numbers,
+        batches: list(object({ fields: list(str), plan_s: num, steps_s: num, output_s: num })),
+        host_peak_bytes: optional(nullable(num)),
+        device_peak_bytes: list(num),
+      }),
+    ),
   ),
   infrastructure: object({
     host: str,
@@ -557,8 +559,8 @@ const SECTIONS: { [K in keyof Provenance]: Shape } = {
         compute_capability: tuple(2, num),
         memory_bytes: num,
         driver: str,
-        cuda_runtime: nullable(str),
-        nvrtc: nullable(str),
+        cuda_runtime: optional(nullable(str)),
+        nvrtc: optional(nullable(str)),
         pci_bus_id: optional(nullable(str)),
         uuid: optional(nullable(str)),
       }),
@@ -617,7 +619,9 @@ export function provenanceOf(v: unknown): Partial<Provenance> | undefined {
   if (!isObject(v)) return undefined
   const read: Partial<Record<keyof Provenance, unknown>> = {}
   for (const key of Object.keys(SECTIONS) as (keyof Provenance)[]) {
-    if (SECTIONS[key](v[key])) read[key] = v[key]
+    // a section the contract does not require reads as null where it is absent, as the
+    // contract has it (runtimes: while the run goes on)
+    if (SECTIONS[key](v[key])) read[key] = v[key] ?? null
   }
   // each section kept is of its contract's shape
   return read as Partial<Provenance>

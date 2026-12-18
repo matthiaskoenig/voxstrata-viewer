@@ -31,7 +31,14 @@ import {
   type VoxelImage,
   type VoxelMeta,
 } from '../voxel/store/meta'
-import { infrastructureFacts } from '../voxel/ui/run-record'
+import { exampleProvenance } from '../scripts/fixture-voxel'
+import {
+  compositionFacts,
+  engineFacts,
+  infrastructureFacts,
+  inputRows,
+  memoryFacts,
+} from '../voxel/ui/run-record'
 import { aheadAt, nextTime, PlaybackClock, timesAhead } from '../voxel/ui/playback'
 import {
   defaultExtinction,
@@ -410,6 +417,27 @@ describe('the machine of a run', () => {
     const of = (label: string) => facts.find((f) => f.label === label)?.value
     expect(of('PCI bus')).toBe('0000:41:00.0')
     expect(of('UUID')).toBe('GPU-5f3c2a10-1b2c-3d4e-5f60-718293a4b5c6')
+  })
+
+  test('a_record_without_the_keys_its_contract_does_not_require_shows_them_as_none', () => {
+    // null or absent in result/5: an unknown commit, no vessel set, no bile, no host peak
+    const record = exampleProvenance({ minUm: [0, 0, 0], voxelUm: 10, dims: [8, 8, 8] })
+    // the record without `keys`, which its contract does not require
+    const without = <T extends object>(value: T, ...keys: (keyof T)[]): T =>
+      Object.fromEntries(
+        Object.entries(value).filter(([key]) => !keys.includes(key as keyof T)),
+      ) as T
+    const facts = (list: { label: string; value: string }[]) =>
+      Object.fromEntries(list.map((f) => [f.label, f.value]))
+    expect(facts(engineFacts(without(record.engine, 'commit', 'dirty'))).Commit).toBe('unknown')
+    const simulation = without(record.simulation, 'vessels', 'cell_model')
+    expect(inputRows(simulation).map((r) => r.role)).toEqual(['Study', 'Scene'])
+    const composition = without(record.composition, 'bile_um3', 'secreting_voxels')
+    const shown = Object.keys(facts(compositionFacts(composition, record.voxels)))
+    expect(shown).not.toContain('Bile volume')
+    expect(shown).not.toContain('Secreting voxels')
+    const runtimes = { phases: { total: 1 }, batches: [], device_peak_bytes: [] }
+    expect(memoryFacts(runtimes)).toEqual([])
   })
 
   test('a_gpu_without_them_shows_none', () => {

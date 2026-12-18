@@ -93,7 +93,7 @@ export function runFacts(run: RunInfo, sceneFile: string): RunFact[] {
 }
 
 /** The phases of the run with their wall times, in the order a step runs them. */
-export function phaseRows(phases: Record<string, number>): PhaseRow[] {
+export function phaseRows(phases: Record<string, number | undefined>): PhaseRow[] {
   const names = Object.keys(phases).sort((a, b) => {
     const [i, j] = [PHASES.indexOf(a), PHASES.indexOf(b)]
     return (i < 0 ? PHASES.length : i) - (j < 0 ? PHASES.length : j)

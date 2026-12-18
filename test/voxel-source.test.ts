@@ -68,7 +68,7 @@ const RECORD = (ended: boolean, images?: unknown[]): NonNullable<VoxelFixture['p
   return {
     ...record,
     settings: { ...record.settings, ...(images ? { voxel: { images } } : {}) },
-    run: { ...record.run, ended_utc: ended ? record.run.ended_utc : null },
+    run: { ...record.run, ended_utc: ended ? (record.run.ended_utc ?? null) : null },
   }
 }
 /** The schedule of `early` at t 0 only, `ged` at every time. */

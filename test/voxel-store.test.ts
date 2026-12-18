@@ -294,6 +294,44 @@ describe('voxel store', () => {
     expect(provenanceOf('a record')).toBeUndefined()
   })
 
+  test('a_record_without_the_keys_its_contract_does_not_require_reads_whole', () => {
+    // the keys result/5 does not require (null or absent in its schema), each left out
+    const record = exampleProvenance(FIXTURE.grid)
+    const without = <T extends object>(value: T, ...keys: string[]): T =>
+      Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) as T
+    const sparse = {
+      ...without(record, 'runtimes'),
+      simulation: {
+        study: without(record.simulation.study, 'stored'),
+        scene: without(record.simulation.scene, 'stored'),
+      },
+      engine: without(record.engine, 'commit', 'dirty'),
+      composition: without(record.composition, 'bile_um3', 'secreting_voxels'),
+      run: without(record.run, 'ended_utc'),
+      infrastructure: {
+        ...record.infrastructure,
+        // a device without its CUDA runtime, NVRTC, bus and UUID
+        devices: [
+          {
+            index: 0,
+            name: 'NVIDIA RTX A6000',
+            compute_capability: [8, 6],
+            memory_bytes: 51_527_024_640,
+            driver: '580.95.05',
+          },
+        ],
+      },
+    }
+    const read = provenanceOf(sparse)
+    // every section reads, none left out as of another shape
+    expect(Object.keys(read ?? {}).sort()).toEqual(
+      Object.keys(exampleProvenance(FIXTURE.grid)).sort(),
+    )
+    // a record without its runtimes is of a run not ended, as one whose runtimes are null
+    expect(read?.runtimes).toBeNull()
+    expect(read?.run?.ended_utc).toBeUndefined()
+  })
+
   test('the_description_of_the_tags_image_reads_with_its_kind', () => {
     // the image tags/ (result/5) is described as of the kind tags; an unknown kind is no
     // description of the contract's
