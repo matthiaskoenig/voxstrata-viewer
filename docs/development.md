@@ -72,6 +72,9 @@ side on Node 24:
   each runner every sixth test (`--shard` with `--fully-parallel`), all but the live pages. Among
   them `e2e/serve.spec.ts` on the replay server (no binary of voxstrata) and
   `e2e/object-storage.spec.ts` on s3rver, which the spec starts itself (no service container);
+  `VOXSTRATA_VIEWER_SERVE_URL` and `VOXSTRATA_VIEWER_SERVE_TOKEN` point `e2e/serve.spec.ts` at a
+  real `voxstrata serve` of the golden stores instead, as the simulator's job `canary` runs it on
+  the server of each of its changes (the tests that need the replay server's controls skip);
 - `live`: the live pages (`e2e/live.spec.ts`, `e2e/hcc-live.spec.ts`, `e2e/info-live.spec.ts`),
   bundled with the browser build of the pinned `@voxstrata/wasm`.
 
