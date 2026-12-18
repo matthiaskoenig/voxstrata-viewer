@@ -1,8 +1,9 @@
 // The geometry renderer in Chromium with WebGPU (SwiftShader): the golden geometry/1 store
 // `geometry-cube-quad` (four trees of 21 edges, 44 terminals, the hull of the cube they fill)
 // drawn without a mesh: the trees as tubes or lines in their trees' colours or a quantity's through
-// the colour map, the terminals as dots of 4 device px, the hull's 12 edges in grey, read from
-// screenshots of the canvas (what a user sees).
+// the colour map, the terminals as dots of 4 device px (over their own tubes from any side, behind
+// other tubes), the hull's 12 edges in grey, read from screenshots of the canvas (what a user
+// sees).
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
@@ -274,6 +275,167 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
     await terminals(page, 'off')
     expect(drawn(await shot(page))).toBe(0)
     expect((await stats(page)).points).toBe(0)
+  })
+
+  test('a terminal shows over its own tube from any side, and behind another tube not', async ({
+    page,
+  }, testInfo) => {
+    const { trees: names } = await open(page)
+    await hull(page, false)
+    // the dots in the neutral colour, which no lit tube has
+    const { neutral } = await palette(page)
+    const { position, tree: terminalTree } = await page.evaluate(() =>
+      window.geometry.terminalsOf(),
+    )
+    const { start, end, radius, tree, first, tubes } = await page.evaluate(() =>
+      window.geometry.vesselsOf(),
+    )
+    const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    /**
+     * How far the ray from `a` along the unit `d` goes before it leaves the round-ended tube of
+     * radius `r` from `a` to `b` (shaders/points.wgsl `leaves`).
+     */
+    const leaves = (a: Vec3, d: Vec3, b: Vec3, r: number) => {
+      const ab = sub(b, a)
+      const len = Math.hypot(...ab)
+      let t = r
+      const along = dot(d, ab) / len
+      const across = Math.sqrt(Math.max(1 - along * along, 0))
+      if (across > 0 && (r / across) * along >= 0 && (r / across) * along <= len) {
+        t = Math.max(t, r / across)
+      }
+      const h = dot(d, ab)
+      const disc = h * h - (len * len - r * r)
+      if (disc >= 0) t = Math.max(t, h + Math.sqrt(disc))
+      return t
+    }
+    const point = (a: number[], k: number): Vec3 => [
+      a[3 * k] ?? NaN,
+      a[3 * k + 1] ?? NaN,
+      a[3 * k + 2] ?? NaN,
+    ]
+    const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    const unit = (a: Vec3): Vec3 => a.map((x) => x / Math.hypot(...a)) as Vec3
+    const mix = (a: Vec3, b: Vec3, s: number, t: number): Vec3 =>
+      unit([0, 1, 2].map((x) => s * a[x as 0] + t * b[x as 0]) as Vec3)
+    /** The camera on `target` from the direction `u` (to the eye) at `distance`. */
+    const from = (target: Vec3, u: Vec3, distance: number) => ({
+      target,
+      yaw: Math.atan2(u[1], u[0]),
+      pitch: Math.asin(Math.max(-1, Math.min(1, u[2]))),
+      distance,
+    })
+    /** Whether the 3 x 3 px about the canvas's centre (where the target is) are the dot's. */
+    const dotShown = async (name: string) => {
+      const png = await shot(page)
+      await save(page, testInfo, `geometry-terminal-${name}.png`)
+      const c: [number, number] = [png.width / 2, png.height / 2]
+      return [-1, 0, 1].every((dy) =>
+        [-1, 0, 1].every((dx) => near(rgb(png, [c[0] + dx, c[1] + dy]), neutral)),
+      )
+    }
+    /** The widest radius of the segments with an end at `p`. */
+    const widestAt = (p: Vec3) =>
+      Math.max(
+        0,
+        ...radius.map((R, k) =>
+          [point(start, k), point(end, k)].some((q) => q.every((x, a) => x === p[a])) ? R : 0,
+        ),
+      )
+    /**
+     * Whether `p` lies in a tube (or near one: a fifth more than its radius) of a segment without
+     * an end at `p`: a tube is a cone up to the widest segment at its end (tubes.ts `tubeSet`).
+     */
+    const inside = (p: Vec3) =>
+      radius.some((R, k) => {
+        const [a, b] = [point(start, k), point(end, k)]
+        if ([a, b].some((q) => q.every((x, i) => x === p[i]))) return false
+        const ab = sub(b, a)
+        const s = Math.max(0, Math.min(1, dot(sub(p, a), ab) / dot(ab, ab)))
+        const q = [0, 1, 2].map((x) => a[x as 0] + s * ab[x as 0]) as Vec3
+        return Math.hypot(...sub(p, q)) < 1.2 * Math.max(R, widestAt(b))
+      })
+    // each terminal with its tubes, and its widest tube's radius and direction
+    const terminals = position.length / 3
+    const ends = Array.from({ length: terminals }, (_, t) => {
+      const at = point(position, t)
+      const own = Array.from({ length: (first[t + 1] ?? 0) - (first[t] ?? 0) }, (_, i) => {
+        const j = (first[t] ?? 0) + i
+        const other: Vec3 = [tubes[4 * j] ?? NaN, tubes[4 * j + 1] ?? NaN, tubes[4 * j + 2] ?? NaN]
+        return { other, r: tubes[4 * j + 3] ?? 0 }
+      }).sort((a, b) => b.r - a.r)
+      const widestTube = own[0]
+      return {
+        t,
+        at,
+        own,
+        r: widestTube?.r ?? 0,
+        axis: widestTube ? unit(sub(widestTube.other, at)) : ([0, 0, 1] as Vec3),
+      }
+    })
+      // with a tube, not upright (an orbit's pitch stays short of it), inside no other tube
+      .filter(({ at, r, axis }) => r > 0 && Math.abs(axis[2]) < 0.9 && !inside(at))
+      .sort((a, b) => b.r - a.r)
+    /** Where the ray from terminal `e` along `u` leaves the last of its tubes. */
+    const out = (e: (typeof ends)[number], u: Vec3) =>
+      Math.max(...e.own.map(({ other, r }) => leaves(e.at, u, other, r)))
+    // the terminal of the widest tube (a root, where a few meet), its tube 40 px or more across:
+    // from the side, from the side of the tube's other end (where the tube's body is between the
+    // eye and the terminal), and facing the end
+    const widest = ends[0]
+    if (!widest) throw new Error('no terminal ends a tube')
+    const { at, r, axis } = widest
+    const across = unit([axis[1], -axis[0], 0])
+    const near60 = 60 * r
+    await page.evaluate((o) => window.geometry.look(o), from(at, across, near60))
+    expect(await dotShown('side'), 'seen from the side').toBe(true)
+    await page.evaluate((o) => window.geometry.look(o), from(at, mix(axis, across, 1, 1), near60))
+    expect(await dotShown('behind'), 'seen from the side of its tube').toBe(true)
+    await page.evaluate(
+      (o) => window.geometry.look(o),
+      from(at, mix(axis, across, -1, 0.2), near60),
+    )
+    expect(await dotShown('end'), 'seen facing its end').toBe(true)
+    // lines: no tube to come out of, the dot at its point
+    await style(page, 'lines')
+    expect(await dotShown('lines'), 'seen as lines').toBe(true)
+    await style(page, 'tubes')
+    // behind another tube: a terminal and the middle of a segment of another tree between it and
+    // the eye, well clear of the terminal's own tube; the widest such
+    let behind: { t: number; at: Vec3; u: Vec3; distance: number; tree: number } | undefined
+    let widestBefore = 0
+    for (const e of ends) {
+      for (let k = 0; k < radius.length; k++) {
+        const R = radius[k] ?? 0
+        if ((tree[k] ?? -1) === terminalTree[e.t] || R <= widestBefore) continue
+        const [a, b] = [point(start, k), point(end, k)]
+        const ab = sub(b, a)
+        const s = dot(sub(e.at, a), ab) / dot(ab, ab)
+        if (s < 0.2 || s > 0.8) continue
+        const q = [0, 1, 2].map((x) => a[x as 0] + s * ab[x as 0]) as Vec3
+        const gap = Math.hypot(...sub(q, e.at))
+        const u = unit(sub(q, e.at))
+        if (gap - R < 2 * (out(e, u) + e.r)) continue
+        widestBefore = R
+        behind = {
+          t: e.t,
+          at: e.at,
+          u,
+          distance: gap + R + Math.max(60 * e.r, 2 * R),
+          tree: tree[k] ?? -1,
+        }
+      }
+    }
+    if (!behind) throw new Error('no terminal of the store lies behind another tube')
+    await page.evaluate((o) => window.geometry.look(o), from(behind.at, behind.u, behind.distance))
+    expect(await dotShown('hidden'), 'behind another tube').toBe(false)
+    // the dot is there: shown with that tube's tree hidden
+    const front = names[behind.tree] ?? ''
+    await trees(
+      page,
+      names.filter((name) => name !== front),
+    )
+    expect(await dotShown('unhidden'), 'with the tube in front hidden').toBe(true)
   })
 
   test('the hull is drawn as its 12 edges in grey', async ({ page }, testInfo) => {

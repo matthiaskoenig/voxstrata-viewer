@@ -5,6 +5,7 @@
 // bricks change; `draw` only draws; `encodePick` draws them for a pick (pick-pass.ts).
 import { renderPipelineAsync, shaderModule } from '../../src/gpu/compiled'
 import { colormaps, COLORMAP_SIZE, type ColormapName } from '../../src/gpu/colormap'
+import { SAMPLES } from '../../src/gpu/device'
 import { DEPTH_FORMAT, PICK_FORMAT } from '../../src/gpu3d/surface-pass'
 import { ATLAS_WGSL, Atlas, type PageTable } from './atlas'
 import { marchingTable } from './marching'
@@ -23,8 +24,12 @@ export const ISO_CAPACITY = 3 * 1024 * 1024
  * are drawn into it among the surfaces.
  */
 export const ISO_DEPTH: GPUTextureFormat = DEPTH_FORMAT
-/** The samples of the iso view's pass, and of the tubes' pass of the volume view: the tubes'. */
-export const ISO_SAMPLES = 4
+/**
+ * The samples of the iso view's pass, and of the tubes' pass of the volume view: the renderers'
+ * (`SAMPLES`), which the tubes are drawn with and the vessels' lines (vessel-pass.ts) of the 3D
+ * renderers too.
+ */
+export const ISO_SAMPLES = SAMPLES
 
 export interface IsoFrame {
   viewProj: Float32Array

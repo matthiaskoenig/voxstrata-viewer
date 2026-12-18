@@ -3,7 +3,8 @@
 // its own. One pass per frame into a multisampled target (`SAMPLES`, resolved into the canvas) with
 // a depth (`DEPTH_FORMAT`), every draw depth tested: the trees as the 3D view's lit tubes (tubes.ts,
 // whole, each segment one band in its colour) or as the voxel view's lines (`VesselPass`, each
-// segment in its colour), or not at all; the terminals as dots of `DOT_PX` device px (points.ts);
+// segment in its colour), or not at all; the terminals as dots of `DOT_PX` device px (points.ts;
+// while the tubes are drawn, out of the tubes which end there: `terminalTubes`);
 // the hull's 12 edges in `HULL_GREY` (a `VesselPass` of its own). The tubes and the dots are drawn
 // relative to the box's centre, as the 3D view draws its mesh; the lines in um, through the same
 // camera moved there.
@@ -33,8 +34,8 @@ import {
   treeShown,
   VesselPass,
 } from '../../voxel/gpu/vessel-pass'
-import { eye, invertMatrix, projMatrix, viewMatrix, type Orbit, type Vec3 } from './orbit'
-import { PointPass } from './points'
+import { eye, FOV_Y, invertMatrix, projMatrix, viewMatrix, type Orbit, type Vec3 } from './orbit'
+import { PointPass, type PointTubes } from './points'
 import { DEPTH_FORMAT } from './surface-pass'
 import { TubePass, VesselState, type TubeFrame } from './tubes'
 
@@ -115,7 +116,12 @@ interface Gpu {
     { vessels: Vessels | undefined; colours: Uint32Array | undefined; mask: number } | undefined
   hullOf: { box: Box3 | undefined } | undefined
   pointsOf:
-    | { position: Float64Array | undefined; colours: Uint32Array | undefined; centre: Vec3 }
+    | {
+        position: Float64Array | undefined
+        colours: Uint32Array | undefined
+        tubes: PointTubes | undefined
+        centre: Vec3
+      }
     | undefined
 }
 
@@ -126,6 +132,8 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
   private camera: Orbit = { target: [0, 0, 0], yaw: 0, pitch: 0, distance: 1 }
   private vessels: Vessels | undefined
   private colours: Uint32Array | undefined
+  /** The tubes which end at each terminal, and what they were found of. */
+  private ends: { position: Float64Array; vessels: Vessels; tubes: PointTubes } | undefined
   /** The colour of each segment by its tree, for the lines: made once per vessels. */
   private treeColours: { of: Vessels; colours: Uint32Array } | undefined
   private style: GeometryStyle = 'tubes'
@@ -310,15 +318,17 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
       gpu.hullOf = { box: this.hull }
     }
     const { position, colours } = this.terminals
+    const tubes = position && this.vessels && this.tubesOf(position, this.vessels)
     const points = gpu.pointsOf
     if (
       !points ||
       points.position !== position ||
       points.colours !== colours ||
+      points.tubes !== tubes ||
       !sameCentre(points.centre)
     ) {
-      gpu.points.set(position, colours, centre)
-      gpu.pointsOf = { position, colours, centre }
+      gpu.points.set(position, colours, centre, tubes)
+      gpu.pointsOf = { position, colours, tubes, centre }
     }
     return segments
   }
@@ -332,6 +342,15 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     if (set) for (let k = 0; k < set.count; k++) if (treeShown(mask, set.tree[k] ?? 0)) count++
     this.tubesShown = { set, mask, count }
     return count
+  }
+
+  /** The tubes which end at each terminal (`terminalTubes`): found once per terminals and vessels. */
+  private tubesOf(position: Float64Array, vessels: Vessels): PointTubes {
+    const kept = this.ends
+    if (kept?.position === position && kept.vessels === vessels) return kept.tubes
+    const tubes = terminalTubes(position, vessels)
+    this.ends = { position, vessels, tubes }
+    return tubes
   }
 
   /** The colour of each segment of `vessels` by its tree (`pieceColours`, as the tubes'). */
@@ -380,7 +399,9 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     // the opaque tubes first; the dots before the lines, so that a terminal at the end of a line
     // (at the same depth) is a dot
     if (tubes) gpu.tubes.encode(pass)
-    gpu.points.draw(pass, frame.local, [width, height])
+    // um per device px at 1 um from the eye: the height spans the field of view
+    const spread = (2 * Math.tan(FOV_Y / 2)) / height
+    gpu.points.draw(pass, frame.local, [width, height], frame.tubes.eye, spread, tubes)
     if (this.style === 'lines') gpu.lines.draw(pass, frame.world, EVERYWHERE, true)
     gpu.hull.draw(pass, frame.world, EVERYWHERE, true)
     pass.end()
@@ -427,6 +448,47 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
       },
     }
   }
+}
+
+/**
+ * The tubes which end at each terminal of `position` (`[P, 3]` um; a terminal is a node of its
+ * tree, its end or its root, where one tube or a few meet): the segments of `vessels` of a radius
+ * above 0 with an end there, each by its other end and its radius. Their ends there are spheres of
+ * their radii (tubes.ts `tubeSet`; a cone's other end may be wider, which the dot leaves out).
+ */
+export function terminalTubes(position: Float64Array, vessels: Vessels): PointTubes {
+  const n = Math.floor(position.length / 3)
+  // the terminals by their x (a number key), told apart by their y and z
+  const byX = new Map<number, number[]>()
+  for (let t = 0; t < n; t++) {
+    const x = position[3 * t] ?? NaN
+    const list = byX.get(x)
+    if (list) list.push(t)
+    else byX.set(x, [t])
+  }
+  const of: number[][] = Array.from({ length: n }, () => [])
+  const { start, end, radius } = vessels
+  for (let k = 0; k < radius.length; k++) {
+    if (!((radius[k] ?? 0) > 0)) continue
+    for (const [here, there] of [
+      [start, end],
+      [end, start],
+    ] as const) {
+      for (const t of byX.get(here[3 * k] ?? NaN) ?? []) {
+        if (position[3 * t + 1] !== here[3 * k + 1] || position[3 * t + 2] !== here[3 * k + 2]) {
+          continue
+        }
+        of[t]?.push(there[3 * k] ?? 0, there[3 * k + 1] ?? 0, there[3 * k + 2] ?? 0, radius[k] ?? 0)
+      }
+    }
+  }
+  const first = new Uint32Array(n + 1)
+  for (let t = 0; t < n; t++) first[t + 1] = (first[t] ?? 0) + (of[t]?.length ?? 0) / 4
+  const tubes = new Float64Array(4 * (first[n] ?? 0))
+  of.forEach((list, t) => {
+    tubes.set(list, 4 * (first[t] ?? 0))
+  })
+  return { first, tubes }
 }
 
 /** The colours of the hull's 12 edges. */

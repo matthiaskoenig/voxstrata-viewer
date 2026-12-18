@@ -5,16 +5,16 @@ import type { ColormapName } from '../../src/gpu/colormap'
 import {
   createGeometryRenderer,
   HULL_GREY,
+  terminalTubes,
   type GeometryRenderer,
   type GeometryStyle,
 } from '../../src/gpu3d/geometry-renderer'
 import { defaultOrbit, projMatrix, viewMatrix, type Orbit, type Vec3 } from '../../src/gpu3d/orbit'
-import { NEUTRAL } from '../../src/gpu3d/points'
 import { treeColour } from '../../src/gpu3d/tubes'
 import type { Box3 } from '../../src/slice/plane'
 import { openGeometrySource } from '../../src/source/geometry'
 import type { GeometrySource } from '../../src/source/types'
-import { edgeColours, pointColours } from '../../src/ui/geometry-colour'
+import { edgeColours, NEUTRAL, pointColours } from '../../src/ui/geometry-colour'
 
 /** What the tests call. */
 export interface GeometryHarness {
@@ -34,6 +34,19 @@ export interface GeometryHarness {
   values(key: string): Promise<number[]>
   /** The store's terminals: their positions (um, xyz each) and the index of each one's tree. */
   terminalsOf(): { position: number[]; tree: number[] }
+  /**
+   * The store's segments (um, xyz each), their radii and trees; the tubes which end at each
+   * terminal (`terminalTubes`: those of terminal k from `first[k]` to `first[k + 1] - 1` of
+   * `tubes`, each its other end and its radius).
+   */
+  vesselsOf(): {
+    start: number[]
+    end: number[]
+    radius: number[]
+    tree: number[]
+    first: number[]
+    tubes: number[]
+  }
   /** The trees shown, then draws. */
   trees(shown: string[]): Promise<void>
   /** The terminals shown (`neutral`: in the neutral colour; `tree`: by tree) or not, then draws. */
@@ -109,6 +122,20 @@ window.geometry = {
     return {
       position: Array.from(terminals?.position ?? []),
       tree: Array.from(terminals?.tree ?? []),
+    }
+  },
+  vesselsOf() {
+    const { source } = ready()
+    const v = source.vessels
+    const position = source.terminals?.position
+    const ends = v && position ? terminalTubes(position, v) : undefined
+    return {
+      start: Array.from(v?.start ?? []),
+      end: Array.from(v?.end ?? []),
+      radius: Array.from(v?.radius ?? []),
+      tree: Array.from(v?.tree ?? []),
+      first: Array.from(ends?.first ?? []),
+      tubes: Array.from(ends?.tubes ?? []),
     }
   },
   async trees(shown) {
