@@ -5,14 +5,16 @@
   across the lanes; each line says its values (`data-values`). Under it the loading of the
   courses, once loaded (of a voxel store) the level they are read at. Below it the legend of the
   points: each with its number, where it is and a button which removes it. A line or an entry
-  hovered (an entry's button focused) highlights its point everywhere.
+  hovered (an entry's button focused) highlights its point everywhere. A point which has no value of
+  a lane's variable at any time read (a cell variable at a voxel without tissue) has no line there:
+  its entry says which it lacks.
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import type { PlotLane } from './course-plot'
 import CoursePlot from './CoursePlot.vue'
 import { displayUnits, formatWhere, type TimeUnit } from './format'
-import { pinStyle, type Ground, type Pin } from './pins'
+import { lackingValues, pinStyle, type Ground, type Pin } from './pins'
 import type { CoursePoint, CourseSeries } from './types'
 
 const props = defineProps<{
@@ -80,6 +82,10 @@ const lanes = computed<PlotLane[]>(() =>
         })),
       }))
     : [],
+)
+/** The variables each point has no value of, by its number, in words: its entry says so. */
+const lacking = computed(
+  () => new Map([...lackingValues(props.series)].map(([n, labels]) => [n, labels.join(', ')])),
 )
 /** What the level of the courses is, in words. */
 const levelHint = computed(() =>
@@ -206,6 +212,13 @@ function remove(n: number, event: Event): void {
           ><span class="visually-hidden">Point {{ p.n }}: </span
           ><template v-for="(part, k) in where(p)" :key="k"
             >{{ k > 0 ? ' ' : '' }}<span class="coordinate">{{ part }}</span></template
+          ><template v-if="lacking.has(p.n)"
+            ><span class="visually-hidden">; </span
+            ><span
+              class="pin-none"
+              :title="`The store holds no value of ${lacking.get(p.n) ?? ''} at this point`"
+              >no {{ lacking.get(p.n) }} here</span
+            ></template
           ></span
         >
         <button
@@ -336,6 +349,13 @@ function remove(n: number, event: Event): void {
   padding: 2px 0;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
+}
+
+/* the variables a point has no value of: a line of its own below where it is */
+.pin-none {
+  display: block;
+  color: var(--_fg-soft);
+  font-size: var(--_font-size-small);
 }
 
 /* a coordinate whole on its line: the entry wraps between them */

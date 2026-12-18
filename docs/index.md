@@ -420,7 +420,8 @@ written time whose reads (the times written, times the distinct bricks of the po
 summed over the variables) fit the budget, else the coarsest, which may read more; under the plot
 "Values from level 1" names it. Many points or variables, or a long run, so fall back to a coarser
 level. Values are "no value" (a gap in the line) where the store holds none, at an absent brick and
-at a time the image is not written at. A new point reads its own times alone, a store being written
+at a time the image is not written at; a point with no value at any time read has no line in that
+lane, and its entry in the list says so ("no cells.ged here": a cell variable in a vessel's lumen). A new point reads its own times alone, a store being written
 every point's new times; the lines read before stay while the level stays, and a new level reads
 them all again. A read which fails ends its course load: the lines stay as far as they came, the
 failure is said over the views ("The time course of ged could not be read: ...") and the plot names
@@ -1205,7 +1206,8 @@ among the opacities of the toolbar after **Tissue** (that of the mesh), is the v
 tubes are opaque at 100 %: under a see-through tissue they show through it, and they hide what
 lies behind them (in the volume mode the cloud is drawn in front of them only). Below 100 % the
 nearest tube under a pixel is blended over what lies behind it, the tissue over it in turn. The
-probe on a tube reads its tree and radius beside the values of the point; a click pins its point.
+probe on a tube reads its tree and radius beside the values of the point ("No vessel here" off the
+tubes, "Point at a vessel" with the pointer away); a click pins its point.
 A tube is shaded once per pixel, its outline from a ray per sample where it crosses the pixel, so
 that it is as smooth as multisampled. Turning a box of 384,000 tetrahedra with 10^4 segments draws
 a frame in about 12 ms on an integrated GPU, also from near the trees, see-through (Intel UHD 770;

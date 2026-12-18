@@ -1225,14 +1225,24 @@ test('the_probe_in_3d_reads_the_surface_under_the_pointer', async ({ page }) => 
     '20',
   )
   await expect(probe.locator('.probe-surface')).toHaveText('')
+  const none = probe.locator('.probe-vessel-none')
+  await expect(tree).toBeVisible()
+  await expect(none).toHaveCount(0)
   await page.mouse.move(...(await at([1000, 100, 80])))
   await expect(probe.locator('.probe-surface')).toHaveText('where the ray enters the grid')
   await expect(tree).not.toHaveAttribute('data-value')
+  // no vessel there: a line says so in place of the rows' empty names (which keep their room)
+  await expect(none).toHaveText('No vessel here')
+  await expect(tree).toBeHidden()
   const entry = await probePoint(page)
   expect(entry?.[2]).toBe(80)
   expect(Math.abs((entry?.[0] ?? NaN) - 1000)).toBeLessThanOrEqual(VOXEL_UM)
   expect(Math.abs((entry?.[1] ?? NaN) - 100)).toBeLessThanOrEqual(VOXEL_UM)
   await expect(row).toHaveAttribute('data-value', /\d/)
+  // the pointer away: no point, and the line asks for a vessel
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height + 200)
+  await expect(probe.locator('.probe-where')).toHaveText('Point at the grid')
+  await expect(none).toHaveText('Point at a vessel')
   // the engine never ran more than one pick at once
   expect(await page.evaluate(() => window.voxelEngine?.stats()?.picks.most)).toBe(1)
 })
@@ -1505,6 +1515,34 @@ test('the_courses_say_how_many_times_every_lane_holds', async ({ page }) => {
   release()
   await expect(page.locator('.course-loading')).toHaveCount(0)
   await expect(page.locator('.course-level')).toHaveText('Values from level 0')
+})
+
+test('a_pinned_point_without_values_says_so_in_its_legend', async ({ page }) => {
+  // hollow.zarr holds no value of ged from x 600 to 700 um at any level (a lumen): the line of the
+  // point pinned there has nothing to draw, which its entry in the legend says; cells.ged has
+  // values there, and the point beside the lumen has both
+  await open(
+    page,
+    '&slice=z:45&time=60&vars=ged,cells.ged&pins=125,35,45;645,35,45',
+    'field:ged@1 cells:ged@1',
+    'hollow.zarr',
+  )
+  const line = (key: string, n: number) =>
+    page.locator(`.course .lane[data-layer="${key}"] .line[data-pin="${String(n)}"]`)
+  await expect(line('field:ged', 2)).toHaveAttribute('data-values', 'NaN,NaN,NaN')
+  await expect(line('cells:ged', 2)).toHaveAttribute('data-values', /^\d/)
+  await expect(line('field:ged', 1)).toHaveAttribute('data-values', /^\d/)
+  const entry = (n: number) => page.locator(`.pins .pin-entry[data-pin="${String(n)}"]`)
+  await expect(entry(2).locator('.pin-none')).toHaveText('no ged here')
+  await expect(entry(1).locator('.pin-none')).toHaveCount(0)
+  // cells.ged alone: the point has its values in the one lane, said by no note
+  await page
+    .locator('.chip[data-layer="field:ged"]')
+    .getByRole('button', { name: /Remove/ })
+    .click()
+  await settled(page, 'cells:ged@1')
+  await expect(line('cells:ged', 2)).toHaveAttribute('data-values', /^\d/)
+  await expect(entry(2).locator('.pin-none')).toHaveCount(0)
 })
 
 test('a_course_whose_read_failed_says_so_and_names_no_level', async ({ page }) => {

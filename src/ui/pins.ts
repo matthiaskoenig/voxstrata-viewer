@@ -6,6 +6,7 @@
 // pinned only on the result (`pointOnSource`): on its mesh, or within the box of a voxel store's
 // grid.
 import type { ResultSource } from '../source/types'
+import type { CourseSeries } from './types'
 
 /** The most points pinned at once: the size of the palette. */
 export const MAX_PINS = 8
@@ -65,6 +66,25 @@ export function parsePins(text: string | null | undefined): Point[] {
     const xs = parts.map(Number)
     if (!xs.every(Number.isFinite)) continue
     out.push(xs as Point)
+  }
+  return out
+}
+
+/**
+ * The variables (their labels, in the order of `series`) of which each pinned point has no value,
+ * by the point's number: a lane whose line of the point holds times, none of them with a value
+ * (NaN), such as a cell variable at a voxel without tissue (a vessel's lumen). The plot draws no
+ * line there, which the point's entry in the legend says. A line still loading holds no times.
+ */
+export function lackingValues(series: readonly CourseSeries[]): Map<number, string[]> {
+  const out = new Map<number, string[]>()
+  for (const s of series) {
+    for (const line of s.lines) {
+      if (line.points.length === 0 || line.points.some((p) => !Number.isNaN(p.value))) continue
+      const labels = out.get(line.n)
+      if (labels) labels.push(s.label)
+      else out.set(line.n, [s.label])
+    }
   }
   return out
 }
