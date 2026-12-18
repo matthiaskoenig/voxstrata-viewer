@@ -238,7 +238,8 @@ export interface HccRequest {
 }
 /**
  * What the worker posts: its phase, the run's inputs, the files of the store it writes (`chunks`)
- * and how far it is written (`written`), and per output time what the panel shows (`frame`).
+ * and how far it is written (`written`), each after what the panel shows of the output time
+ * (`frame`) or the end (`done`).
  */
 export type HccMessage =
   | { type: 'phase'; phase: 'loading' | 'setup' | 'running' }

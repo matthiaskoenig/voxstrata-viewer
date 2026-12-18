@@ -1,7 +1,8 @@
 // The HCC runs of the page: the worker (hcc.worker.ts) writes each run's result/5 store, whose
 // files it posts; the page holds them in a `MemoryStore`, which a voxel source reads from the first
-// output time on, again at most four times a second. A run's end is written into its store here:
-// the worker of a stopped run is gone.
+// output time on, again at most four times a second. What the panel shows of an output time and of
+// the end is taken with their files (steps.ts). A run's end is written into its store here: the
+// worker of a stopped run is gone.
 import { reactive, shallowRef } from 'vue'
 import { MemoryStore, putChunks } from '../source/memory-store'
 import { openVoxelSource } from '../source/voxel'
@@ -17,7 +18,11 @@ import {
 } from './hcc'
 import { publishHcc } from './hcc-store'
 import { settleIsolation } from './isolation'
+import { heldSteps } from './steps'
 import HccWorker from './hcc.worker?worker'
+
+/** What the panel shows of a step of the run: an output time, the end. */
+type HccStep = Extract<HccMessage, { type: 'frame' | 'done' }>
 
 interface Runner {
   onmessage: ((event: MessageEvent<HccMessage>) => void) | null
@@ -134,6 +139,8 @@ export function useHccRun(base: URL, spawn?: () => Runner) {
     }, 200)
     let times: number[] = []
     let updated = -Infinity
+    /** The voxel source of the run is opened (from its first output time on). */
+    let opened = false
     function fail(message: string) {
       if (worker !== current) return
       state.error = message
@@ -142,10 +149,57 @@ export function useHccRun(base: URL, spawn?: () => Runner) {
     current.onerror = (event) => {
       fail(event.message || 'The simulation worker failed to load.')
     }
+    /** Reads the store again for the frames taken, at most four times a second; a stop reads it. */
+    function follow() {
+      if (!output || performance.now() - updated < 250) return
+      updated = performance.now()
+      if (!opened) {
+        opened = true
+        const store = output
+        void openVoxelSource(store)
+          .then((next) => {
+            if (output === store) {
+              source.value = next
+              if (!state.running) return next.refresh()
+            } else next.close()
+          })
+          .catch((error: unknown) => {
+            if (output === store) {
+              state.error = String(error)
+              stop()
+            }
+          })
+      } else
+        void source.value?.refresh().catch((error: unknown) => {
+          fail(String(error))
+        })
+    }
+    /** Shows the step `data`, whose files are in the store. */
+    function take(data: HccStep) {
+      if (data.runtime) state.runtime = data.runtime
+      if (data.type === 'done') {
+        if (!state.total || state.total !== state.written)
+          throw new Error('Missing voxel output times.')
+        state.complete = true
+        stop()
+        return
+      }
+      if (!output || data.index !== state.written) throw new Error('Out-of-order voxel output.')
+      if (data.diagnostics) {
+        state.counts = data.diagnostics.counts
+        state.eventCount += data.diagnostics.events.length
+        state.balance = data.diagnostics.balance
+      }
+      state.time = times[data.index] ?? 0
+      if (data.index === 0) state.initial = data.volume
+      state.current = data.volume
+      state.written++
+      follow()
+    }
+    const steps = heldSteps(take)
     current.onmessage = ({ data }) => {
       if (worker !== current) return
       try {
-        if ('runtime' in data) state.runtime = data.runtime
         switch (data.type) {
           case 'phase':
             state.phase = data.phase
@@ -154,6 +208,7 @@ export function useHccRun(base: URL, spawn?: () => Runner) {
             fail(data.message)
             break
           case 'inputs':
+            if (data.runtime) state.runtime = data.runtime
             state.inputs = data.inputs
             output = new MemoryStore()
             times = data.inputs.study.time.outputs
@@ -165,51 +220,15 @@ export function useHccRun(base: URL, spawn?: () => Runner) {
             // the bytes of the images' and the lineage's chunks
             for (const [key, bytes] of data.files)
               if (key.includes('/c/')) state.bytes += bytes.byteLength
+            // the step whose files these are: the panel takes it now
+            steps.stored()
             break
           case 'frame':
-            if (!output || data.index !== state.written)
-              throw new Error('Out-of-order voxel output.')
-            if (data.diagnostics) {
-              state.counts = data.diagnostics.counts
-              state.eventCount += data.diagnostics.events.length
-              state.balance = data.diagnostics.balance
-            }
-            state.time = times[data.index] ?? 0
-            if (data.index === 0) state.initial = data.volume
-            state.current = data.volume
-            state.written++
-            break
-          case 'written': {
-            if (!output || data.written === 0 || data.state !== 'running') break
-            // Re-read ranges at most four times a second, plus the final frame on stop.
-            if (performance.now() - updated < 250) break
-            updated = performance.now()
-            if (data.written === 1) {
-              const store = output
-              void openVoxelSource(store)
-                .then((next) => {
-                  if (output === store) {
-                    source.value = next
-                    if (!state.running) return next.refresh()
-                  } else next.close()
-                })
-                .catch((error: unknown) => {
-                  if (output === store) {
-                    state.error = String(error)
-                    stop()
-                  }
-                })
-            } else
-              void source.value?.refresh().catch((error: unknown) => {
-                fail(String(error))
-              })
-            break
-          }
           case 'done':
-            if (!state.total || state.total !== state.written)
-              throw new Error('Missing voxel output times.')
-            state.complete = true
-            stop()
+            steps.hold(data)
+            break
+          // how far the store is written: in its root attributes, read with the frames taken
+          case 'written':
             break
         }
       } catch (error) {

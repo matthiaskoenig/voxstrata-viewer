@@ -7,9 +7,7 @@
 // A stop terminates the simulation worker, also in the middle of a step, which ends its kernel
 // workers too; the next run starts a new one. An error the worker reports leaves it for the next
 // run (it remembers which pools failed). What the panel shows of a step (`meshed`, `progress`,
-// `done`) comes before the step's files (`chunks`) and is taken with them, in the same event as
-// the store: a stop between two messages of the worker leaves the panel's frames those the store
-// holds, which the viewer shows.
+// `done`) is taken with the step's files (steps.ts).
 import { reactive, shallowRef, type ShallowRef } from 'vue'
 import {
   formatAmount,
@@ -32,6 +30,7 @@ import {
 } from '../source/live'
 import { chunkKey, MemoryStore } from '../source/memory-store'
 import { settleIsolation } from './isolation'
+import { heldSteps, type HeldSteps } from './steps'
 import {
   demoStudy,
   FIELD_IDS,
@@ -137,8 +136,8 @@ interface Run {
   time: number | null
   /** The store the worker writes the run into. */
   store: MemoryStore
-  /** What the panel shows of the step whose files come next. */
-  step: PanelMessage | null
+  /** What the panel shows of each step, taken with the step's files. */
+  steps: HeldSteps<PanelMessage>
   /** Stops taking the worker's messages. */
   off: () => void
 }
@@ -317,7 +316,9 @@ export function useLiveRuns(
       dimension: 2,
       time: null,
       store: new MemoryStore(),
-      step: null,
+      steps: heldSteps((step) => {
+        take(current, step)
+      }),
       off: () => undefined,
     }
     run = current
@@ -404,13 +405,11 @@ export function useLiveRuns(
     if (data.type === 'error') {
       fail(current, data.message)
     } else if (data.type === 'chunks') {
-      // the step's files, which the live source put into the store: the panel takes the step now
-      const step = current.step
-      current.step = null
-      if (step) take(current, step)
+      // the step's files, which the live source put into the store
+      current.steps.stored()
     } else if (data.type !== 'written') {
       // how far the store is written is the live source's
-      current.step = data
+      current.steps.hold(data)
     }
   }
 

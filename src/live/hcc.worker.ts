@@ -1,7 +1,8 @@
 // The simulation of an HCC run in the browser, off the page's thread: it writes the run's result/5
-// store (hcc-store.ts) into an `Outbox` and, after the setup and each output time, posts the files
-// it wrote (`chunks`, their buffers moved to the page) and how far the store is written
-// (`written`), then what the panel shows of the output time (`frame`).
+// store (hcc-store.ts) into an `Outbox` and, after the setup, each output time and the end, posts
+// what the panel shows of the output time (`frame`) or the end (`done`), then the files it wrote
+// (`chunks`, their buffers moved to the page) and how far the store is written (`written`). The
+// page takes the panel's message with the files (steps.ts).
 import type { KernelPool, VoxelSimulation } from '@voxstrata/wasm'
 import { Outbox } from '../source/memory-store'
 import { HCC_KEPT, hccStore } from './hcc-store'
@@ -163,7 +164,6 @@ async function run({ base, settings }: HccRequest) {
       out.append(index, images, diagnostics, levels)
       out.publish(undefined, runtime(), 'running')
       captureMs += performance.now() - after
-      post(index + 1, 'running')
       const report = diagnostics
         ? {
             diagnostics: {
@@ -175,11 +175,12 @@ async function run({ base, settings }: HccRequest) {
           }
         : {}
       send({ type: 'frame', index, volume, runtime: runtime(), ...report })
+      post(index + 1, 'running')
       index++
     }
     if (index !== inputs.study.time.outputs.length) throw new Error('Missing voxel output times.')
-    post(index, 'done')
     send({ type: 'done', runtime: runtime() })
+    post(index, 'done')
   } finally {
     try {
       simulation?.free()

@@ -310,3 +310,51 @@ test('initial tumor is a rounded ellipsoid with a centered resistant core', asyn
   expect(Math.max(...resistant)).toBeLessThanOrEqual(Math.min(...sensitive) + 1e-12)
   expect(Math.max(...sensitive)).toBeLessThanOrEqual(Math.min(...healthy) + 1e-12)
 })
+
+test('a run stopped between two messages of its worker keeps the frames of its store', async ({
+  page,
+}) => {
+  // Stop is clicked as a message of the simulation worker arrives, before the page takes it: at
+  // each of the three of an output time (what the panel shows, the files, how far the store is)
+  await page.addInitScript(() => {
+    const Native = window.Worker
+    const armed = window as unknown as { stopAt?: { type: string; n: number } | undefined }
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        // the first listener of the worker: before the page's
+        this.addEventListener('message', ({ data }: MessageEvent<{ type: string }>) => {
+          const at = armed.stopAt
+          if (data.type !== at?.type || --at.n > 0) return
+          armed.stopAt = undefined
+          const viewer = document.querySelector('voxstrata-viewer')
+          ;(viewer?.shadowRoot ?? document).querySelector<HTMLButtonElement>('#stop')?.click()
+        })
+      }
+    }
+  })
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(`${served?.url ?? ''}showcase/hcc/`)
+  await expect(page.locator('#run')).toBeEnabled()
+  await page.locator('#model').selectOption('continuous')
+  await page.locator('#grid').selectOption('30')
+  await page.locator('#days').fill('168')
+  const form = page.locator('#hcc')
+  for (const type of ['frame', 'chunks', 'written']) {
+    await page.locator('#run').click()
+    await expect(form).toHaveAttribute('data-written', /^([3-9]|\d\d+)$/, { timeout: 60_000 })
+    await page.evaluate((t) => {
+      ;(window as unknown as { stopAt: { type: string; n: number } }).stopAt = { type: t, n: 2 }
+    }, type)
+    await expect(form).toHaveAttribute('data-running', 'false', { timeout: 60_000 })
+    await expect(form).toHaveAttribute('data-error', '')
+    // the panel's frames are those the store holds, which the time bar shows
+    const written = Number(await form.getAttribute('data-written'))
+    await expect(
+      page.getByRole('slider', { name: 'Time' }),
+      `stopped at a ${type} message`,
+    ).toHaveAttribute('max', String(written - 1))
+  }
+  expect(errors).toEqual([])
+})
