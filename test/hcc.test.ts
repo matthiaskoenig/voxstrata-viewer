@@ -189,7 +189,10 @@ test('stop terminates the worker, a rerun clears the old output, and stale messa
       },
     }
   }
-  /** The run `worker` posts: its inputs, then each output time written into its store. */
+  /**
+   * The run `worker` posts, as hcc.worker.ts: its inputs, then each output time written into its
+   * store and the end, each after what the panel shows of it.
+   */
   function posting(worker: ReturnType<typeof fake>) {
     const outbox = new Outbox(HCC_KEPT)
     const out = hccStore(inputs, new Date(), outbox)
@@ -199,10 +202,17 @@ test('stop terminates the worker, a rerun clears the old output, and stale messa
     }
     worker.send({ type: 'inputs', inputs })
     post(0, 'running')
-    return (index: number, volume: number) => {
-      out.append(index, frame(index))
-      post(index + 1, 'running')
-      worker.send({ type: 'frame', index, volume })
+    let written = 0
+    return {
+      output(index: number, volume: number) {
+        out.append(index, frame(index))
+        worker.send({ type: 'frame', index, volume })
+        post((written = index + 1), 'running')
+      },
+      done() {
+        worker.send({ type: 'done' })
+        post(written, 'done')
+      },
     }
   }
   const first = fake()
@@ -210,7 +220,7 @@ test('stop terminates the worker, a rerun clears the old output, and stale messa
   let worker = first
   const run = useHccRun(new URL('https://example.test/'), () => worker)
   run.run(defaults)
-  posting(first)(0, 0.3)
+  posting(first).output(0, 0.3)
   await vi.waitFor(() => {
     expect(run.source.value?.written()).toBe(1)
   })
@@ -231,9 +241,9 @@ test('stop terminates the worker, a rerun clears the old output, and stale messa
     complete: false,
   })
   const output = posting(second)
-  output(0, 0.5)
-  output(1, 0.4)
-  second.send({ type: 'done' })
+  output.output(0, 0.5)
+  output.output(1, 0.4)
+  output.done()
   await vi.waitFor(() => {
     expect(run.source.value?.complete()).toBe(true)
   })
