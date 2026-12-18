@@ -82,8 +82,8 @@ jobs:
         # scripts/bundle.sh from the same inputs, the checkout and these stores, rather than
         # testing site/ itself.
         env:
-          VOXSTRATA_VIEWER_SITE2D_STORE: ${{ runner.temp }}/showcase/app/lobule-2d/result.zarr
-          VOXSTRATA_VIEWER_SITE3D_STORE: ${{ runner.temp }}/showcase/app3d/lobule-3d/result.zarr
+          VOXSTRATA_VIEWER_SITE_APP_STORE: ${{ runner.temp }}/showcase/app/lobule-2d/result.zarr
+          VOXSTRATA_VIEWER_SITE_APP3D_STORE: ${{ runner.temp }}/showcase/app3d/lobule-3d/result.zarr
           VOXSTRATA_VIEWER_SITE_VESSELS_STORE: ${{ runner.temp }}/showcase/vessels/vessels-ged/result.zarr
           VOXSTRATA_VIEWER_SITE_VOXEL_STORE: ${{ runner.temp }}/showcase/voxel/voxel-bile-1000um/result.zarr
         run: npx playwright test e2e/site.spec.ts --project e2e

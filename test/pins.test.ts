@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   addPin,
   formatPins,
+  lackingValues,
   MAX_PINS,
   OFF_GRID,
   OFF_MESH,
@@ -241,5 +242,33 @@ describe('a point of a voxel store', () => {
     expect(pointOnSource(mesh, [1, 2], ([x]) => (x ?? -1) >= 0)).toBe(true)
     expect(pointOnSource(mesh, [-1, 2], ([x]) => (x ?? -1) >= 0)).toBe(false)
     expect(pinsFromUrl('-1,2', 2, () => false).note).toBe(OFF_MESH)
+  })
+})
+
+describe('the points without values', () => {
+  const points = (...values: number[]) => values.map((value, t) => ({ t, time: 60 * t, value }))
+  const lane = (label: string, lines: [number, number[]][]) => ({
+    key: `field:${label}`,
+    label,
+    units: 'mM',
+    lines: lines.map(([n, values]) => ({ n, points: points(...values) })),
+  })
+
+  test('a_point_whose_every_time_has_no_value_lacks_the_lane_s_variable', () => {
+    const lacking = lackingValues([
+      lane('ged', [
+        [1, [0, 1, 2]],
+        [2, [NaN, NaN, NaN]],
+      ]),
+      lane('cells.ged', [
+        [1, [NaN, 1, 2]],
+        [2, [NaN, NaN]],
+      ]),
+    ])
+    expect([...lacking]).toEqual([[2, ['ged', 'cells.ged']]])
+  })
+
+  test('a_line_still_loading_lacks_nothing', () => {
+    expect(lackingValues([lane('ged', [[1, []]])]).size).toBe(0)
   })
 })

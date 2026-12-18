@@ -6,7 +6,7 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,9 +61,11 @@ describe('the showcase lock', () => {
   test('every_store_is_pinned_by_its_url_and_sha256', () => {
     const names = new Set<string>()
     for (const store of LOCK.stores) {
+      // an asset of a release by its tag: `latest/download` would follow whatever is released next
       expect(store.url, store.name).toMatch(
-        /^https:\/\/github\.com\/matthiaskoenig\/voxstrata\/releases\/download\//,
+        /^https:\/\/github\.com\/matthiaskoenig\/voxstrata\/releases\/download\/[^/]+\/[^/]+$/,
       )
+      expect(store.url.split('/')[7], `${store.name}: the release's tag`).not.toBe('latest')
       expect(store.sha256, store.name).toMatch(/^[0-9a-f]{64}$/)
       expect(store.name, store.name).toMatch(/^[a-z0-9][a-z0-9-]*$/)
       expect(names.has(`${store.page}/${store.name}`), store.name).toBe(false)
@@ -119,6 +121,44 @@ describe('scripts/showcase.mjs', () => {
     ])
     // a store's own tar, as a prerelease of an example holds it
     await pack('vessels.result.zarr.tar', goldenDir('fem-vessels'), ['result.zarr'])
+    // the same as a tar of `.` lists them: every member under `./`
+    const dotted = join(dir, 'dotted')
+    await mkdir(dotted)
+    execFileSync('tar', [
+      '-cf',
+      join(dotted, 'voxel-bile.result.zarr.tar'),
+      '-C',
+      goldenDir('voxel-vessels'),
+      './result.zarr',
+    ])
+    await writeFile(join(dotted, 'manifest.json'), '{}')
+    await pack('dotted-showcase.tar', dotted, ['./manifest.json', './voxel-bile.result.zarr.tar'])
+    // stores whose tars would write outside the folder they unpack in: a symbolic link, a hard
+    // link, a member with `..`
+    const bad = join(dir, 'bad')
+    await mkdir(join(bad, 'result.zarr'), { recursive: true })
+    await writeFile(join(bad, 'result.zarr', 'zarr.json'), '{}')
+    await writeFile(join(bad, 'outside'), 'outside')
+    await symlink('/etc/passwd', join(bad, 'result.zarr', 'link'))
+    await pack('symlink.tar', bad, ['result.zarr'])
+    await rm(join(bad, 'result.zarr', 'link'))
+    await link(join(bad, 'outside'), join(bad, 'result.zarr', 'hard'))
+    await pack('hardlink.tar', bad, ['result.zarr/zarr.json', 'result.zarr/hard', 'outside'])
+    await rm(join(bad, 'result.zarr', 'hard'))
+    execFileSync('tar', [
+      '-cPf',
+      join(dir, 'served', 'dotdot.tar'),
+      '-C',
+      bad,
+      'result.zarr/zarr.json',
+      'result.zarr/../outside',
+    ])
+    sums.set(
+      'dotdot.tar',
+      createHash('sha256')
+        .update(await readFile(join(dir, 'served', 'dotdot.tar')))
+        .digest('hex'),
+    )
     served = await serve(join(dir, 'served'))
   })
 
@@ -194,4 +234,34 @@ describe('scripts/showcase.mjs', () => {
     expect(stderr).toContain('vessels/vessels')
     expect(stderr).toContain('result/4')
   })
+
+  test('a_tar_whose_members_are_listed_under_dot_slash_unpacks_alike', async () => {
+    const { status, stderr } = await showcase('dotted', [
+      entry('voxel', 'voxel-bile', 'dotted-showcase.tar', 'result/5'),
+    ])
+    expect(stderr).toBe('')
+    expect(status).toBe(0)
+    expect(
+      await readFile(
+        join(dir, 'dotted', 'voxel', 'voxel-bile', 'result.zarr', 'zarr.json'),
+        'utf8',
+      ),
+    ).toBe(await readFile(join(goldenDir('voxel-vessels'), 'result.zarr/zarr.json'), 'utf8'))
+  })
+
+  for (const [file, says] of [
+    ['symlink.tar', 'no regular file or directory'],
+    ['hardlink.tar', 'no regular file or directory'],
+    ['dotdot.tar', 'a path outside the folder'],
+  ] as const) {
+    test(`a_store_whose_tar_would_write_outside_its_folder_is_refused: ${file}`, async () => {
+      const out = file.replace('.tar', '')
+      const { status, stderr } = await showcase(out, [entry('app', 'bad', file, 'result/4')])
+      expect(status).toBe(1)
+      expect(stderr).toContain('app/bad')
+      expect(stderr).toContain(says)
+      expect(existsSync(join(dir, out, 'app', 'bad'))).toBe(false)
+      expect(existsSync(join(dir, out, 'outside'))).toBe(false)
+    })
+  }
 })

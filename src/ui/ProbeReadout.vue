@@ -9,7 +9,8 @@
   result has a perfusion, below them the steady perfusion there (the same at every time): the
   pressure, the speed and the velocity's components; with the pointer away, at the pinned point
   highlighted. In the 3D view of a result with vessel trees, the vessel under the pointer: its tree
-  and its radius (empty where there is none).
+  and its radius; where there is none, a line in their place says so (the rows keep their room,
+  hidden, so that nothing below moves).
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -86,6 +87,9 @@ const vesselRows = computed(() => {
     },
   ]
 })
+
+/** What the vessel's rows give way to where no vessel is under the pointer. */
+const vesselNone = computed(() => (props.um ? 'No vessel here' : 'Point at a vessel'))
 
 /** The rows of the perfusion, there also without values. */
 const flowRows = computed(() => {
@@ -182,15 +186,20 @@ const where = computed(() => {
       <div class="probe-head probe-flow-head">
         <h3 class="label probe-flow-heading">Vessel</h3>
       </div>
-      <div
-        v-for="row in vesselRows"
-        :key="row.key"
-        class="probe-flow probe-vessel"
-        :data-vessel="row.key"
-        :data-value="row.value === undefined ? undefined : String(row.value)"
-      >
-        <span class="probe-name">{{ row.label }}</span>
-        <span class="probe-value">{{ row.text }}</span>
+      <div class="probe-vessel-body">
+        <div class="probe-vessel-rows" :class="{ empty: !vessel.at }">
+          <div
+            v-for="row in vesselRows"
+            :key="row.key"
+            class="probe-flow probe-vessel"
+            :data-vessel="row.key"
+            :data-value="row.value === undefined ? undefined : String(row.value)"
+          >
+            <span class="probe-name">{{ row.label }}</span>
+            <span class="probe-value">{{ row.text }}</span>
+          </div>
+        </div>
+        <div v-if="!vessel.at" class="probe-vessel-none">{{ vesselNone }}</div>
       </div>
     </template>
   </section>
@@ -272,6 +281,31 @@ const where = computed(() => {
 /* a line of its own also while empty: nothing below moves as the pointer crosses surfaces */
 .probe-surface {
   min-height: 1.45em;
+  color: var(--_fg-soft);
+  font-size: var(--_font-size-small);
+}
+
+/* the vessel's rows and the line which says there is none in one place: the rows keep their room
+   while hidden */
+.probe-vessel-body {
+  display: grid;
+}
+
+.probe-vessel-body > * {
+  grid-area: 1 / 1;
+}
+
+.probe-vessel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.probe-vessel-rows.empty {
+  visibility: hidden;
+}
+
+.probe-vessel-none {
   color: var(--_fg-soft);
   font-size: var(--_font-size-small);
 }

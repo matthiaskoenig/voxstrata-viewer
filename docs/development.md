@@ -92,9 +92,8 @@ uvx --from shellcheck-py==0.11.0.1 shellcheck $(git ls-files '*.sh')
 `.github/workflows/docs.yml` builds this site on pull requests and on `main`: `zensical build
 --strict`, the showcase's stores of `showcase.lock.json` fetched and checked (`node
 scripts/showcase.mjs "$RUNNER_TEMP/showcase"`), `scripts/bundle.sh` for each page of the showcase,
-then `e2e/site.spec.ts` on those stores (`VOXSTRATA_VIEWER_SITE2D_STORE`,
-`VOXSTRATA_VIEWER_SITE3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE`,
-`VOXSTRATA_VIEWER_SITE_VOXEL_STORE`) and the site's size (at most 1 GB, the bound of GitHub Pages).
+then `e2e/site.spec.ts` on those stores (`VOXSTRATA_VIEWER_SITE_<PAGE>_STORE`, below) and the
+site's size (at most 1 GB, the bound of GitHub Pages).
 The fetched stores are cached under the hash of `showcase.lock.json` and `scripts/showcase.mjs`,
 saved by runs on `main`, so that a pull request which leaves the pins alone fetches nothing. The
 site's tests build bundles of their own from the same inputs (`e2e/live-site.ts`), not `site/`.
@@ -276,9 +275,10 @@ tests (`e2e/site.spec.ts`) run each page on a golden store of the pinned `@voxst
 (`fem-2d-lobule`, `fem-3d-lobule`, `fem-vessels`, `voxel-vessels`), or on the stores of the
 showcase: `showcase.lock.json` pins each page's store among the release assets of voxstrata (its
 URL, sha256 and format), `node scripts/showcase.mjs <dir>` fetches them into
-`<dir>/<page>/<name>/result.zarr`, and `VOXSTRATA_VIEWER_SITE2D_STORE`,
-`VOXSTRATA_VIEWER_SITE3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE` and
-`VOXSTRATA_VIEWER_SITE_VOXEL_STORE` name them (each a `result.zarr`).
+`<dir>/<page>/<name>/result.zarr`, and `VOXSTRATA_VIEWER_SITE_<PAGE>_STORE` names the store of
+each page by its name in the lock (`VOXSTRATA_VIEWER_SITE_APP_STORE`,
+`VOXSTRATA_VIEWER_SITE_APP3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE`,
+`VOXSTRATA_VIEWER_SITE_VOXEL_STORE`, each a `result.zarr`).
 
 The 3D view (`src/gpu3d/`, [Viewer](index.md#the-3d-view)) draws with its own renderer,
 `createRenderer3d` of `renderer3d.ts`, on the device and the frame loop the 2D renderer shares:

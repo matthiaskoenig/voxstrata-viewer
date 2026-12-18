@@ -78,7 +78,7 @@ against the debug-checked PETSc of its CI (3.7 min on 4 CPUs of a workstation, 2
 optimized dependencies of [The native 3D
 examples](https://matthiaskoenig.github.io/voxstrata/results/2026-12-lobule-3d-examples/); at most
 20 min on the runner) and attaches its store to the release in the same archive; the site's build
-publishes it beside the page, `showcase/app3d/example/result.zarr` (about 157 MB, at most 200 MB,
+publishes it beside the page, `showcase/app3d/example/result.zarr` (about 157 MB,
 most of it the cell values; the first view loads 2.7 MB: the mesh, S and P at the time shown, and
 their range over all times from the extents). Its element is that of the 2D page with `view="3d"`,
 and its links take the slice, the view and its camera as well:
@@ -117,8 +117,9 @@ of CI, so the site does not run it: `scripts/examples/vessels_ged.sh` makes the 
 maintainer publishes it as the asset of a prerelease of voxstrata
 (`example-vessels-ged-<short sha>`, data only, its notes naming the study, the commit, the command
 and the sha256). The site's build downloads that asset, checks it against the sha256 pinned in
-the simulator's `.github/workflows/docs.yml` (a mismatch fails the build) and publishes the store beside the page,
-`showcase/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB; at most 200 MB).
+`showcase.lock.json` (a mismatch fails the build) and publishes the store beside the page,
+`showcase/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB). The whole site
+stays below the 1 GB GitHub Pages allows: `docs.yml` checks it.
 The viewer loads the mesh, SI at the time shown and its range over all times from the extents,
 with flow data for the enabled pressure lines. A new store is a new release and a new pin.
 
@@ -129,7 +130,7 @@ same pull request: at a clean checkout of the bump's commit, on 16 free cores of
 `WASI_SDK_PATH` set when wasi-sdk is not in `~/opt/wasi-sdk`: the native build's bindings use its
 libclang, see the [README](https://github.com/matthiaskoenig/voxstrata#requirements)) and prints the
 `gh release create` command of the prerelease `example-vessels-ged-<short sha>` and the
-`VESSELS_URL` and `VESSELS_SHA256` to pin in the simulator's `.github/workflows/docs.yml`; the paragraph below,
+URL and the sha256 to pin as the entry `vessels-ged` of `showcase.lock.json`; the paragraph below,
 the commands of [Building it locally](#building-it-locally) and the one of
 [Example
 studies](https://matthiaskoenig.github.io/voxstrata/examples/#gadoxetate-through-the-tissue) then
@@ -420,7 +421,8 @@ written time whose reads (the times written, times the distinct bricks of the po
 summed over the variables) fit the budget, else the coarsest, which may read more; under the plot
 "Values from level 1" names it. Many points or variables, or a long run, so fall back to a coarser
 level. Values are "no value" (a gap in the line) where the store holds none, at an absent brick and
-at a time the image is not written at. A new point reads its own times alone, a store being written
+at a time the image is not written at; a point with no value at any time read has no line in that
+lane, and its entry in the list says so ("no cells.ged here": a cell variable in a vessel's lumen). A new point reads its own times alone, a store being written
 every point's new times; the lines read before stay while the level stays, and a new level reads
 them all again. A read which fails ends its course load: the lines stay as far as they came, the
 failure is said over the views ("The time course of ged could not be read: ...") and the plot names
@@ -737,10 +739,11 @@ each beside the page as `<name>/result.zarr`, where `?result=<name>/result.zarr`
 Seven runs of the voxel engine keep what a store holds today: the run's record, its inputs, the
 description of every image and the velocities. Each is the bile study
 (`testdata/studies/voxels/vessels_10_ged_trees_bile.study.json`) or a variant of it, run on one
-card. They live on the workstation in `/datam2/workspaces/slidesim-reference/<name>/`, each with
-its `result.zarr`, `summary.json` and `run.log` (the run's progress and `/usr/bin/time -v`). They
-are too large for the repository and the site. The wall time, the GPU and the precision are those
-of the store's record ([About this run](#voxel-results)); the size is that of the store's files.
+card. Too large for the repository and the site, they are kept in a directory of their own
+(`<references>` below), each in `<references>/<name>/` with its `result.zarr`, `summary.json` and
+`run.log` (the run's progress and `/usr/bin/time -v`). The wall time, the GPU and the precision
+are those of the store's record ([About this run](#voxel-results)); the size is that of the store's
+files.
 
 Three were made on 2026-12-09 from main at `b3d0c88c` on hu-gpu (`--device cuda --threads 32`),
 `bile-200um` again on 2026-12-12 at `308f3c98`, after the rename to voxstrata:
@@ -776,7 +779,7 @@ To open one, serve the directory and the viewer's page:
 ```bash
 (
   trap 'kill 0' EXIT
-  node scripts/serve.ts /datam2/workspaces/slidesim-reference 8010 &
+  node scripts/serve.ts <references> 8010 &
   npx vite --port 5173
 )
 ```
@@ -1205,7 +1208,8 @@ among the opacities of the toolbar after **Tissue** (that of the mesh), is the v
 tubes are opaque at 100 %: under a see-through tissue they show through it, and they hide what
 lies behind them (in the volume mode the cloud is drawn in front of them only). Below 100 % the
 nearest tube under a pixel is blended over what lies behind it, the tissue over it in turn. The
-probe on a tube reads its tree and radius beside the values of the point; a click pins its point.
+probe on a tube reads its tree and radius beside the values of the point ("No vessel here" off the
+tubes, "Point at a vessel" with the pointer away); a click pins its point.
 A tube is shaded once per pixel, its outline from a ray per sample where it crosses the pixel, so
 that it is as smooth as multisampled. Turning a box of 384,000 tetrahedra with 10^4 segments draws
 a frame in about 12 ms on an integrated GPU, also from near the trees, see-through (Intel UHD 770;
@@ -1565,13 +1569,13 @@ scripts/bundle.sh target/site app3d example=/tmp/example3d/result.zarr
 ```
 
 The page of the vessel tree example with the store of its release, checked against the sha256
-pinned in the simulator's `.github/workflows/docs.yml` (or one of your own from its
+pinned in `showcase.lock.json` (or one of your own from the simulator's
 `scripts/examples/vessels_ged.sh`):
 
 ```bash
 release=https://github.com/matthiaskoenig/voxstrata/releases/download/example-vessels-ged-624d00c
 curl -fLO "$release/vessels-ged-624d00c.result.zarr.tar"
-sha256sum vessels-ged-624d00c.result.zarr.tar  # as VESSELS_SHA256 of the workflow
+sha256sum vessels-ged-624d00c.result.zarr.tar  # as the sha256 of vessels-ged in showcase.lock.json
 mkdir -p /tmp/vessels && tar -xf vessels-ged-624d00c.result.zarr.tar -C /tmp/vessels
 scripts/bundle.sh target/site vessels example=/tmp/vessels/result.zarr
 # open http://localhost:8000/showcase/vessels/
