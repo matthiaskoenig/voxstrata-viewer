@@ -179,6 +179,9 @@ describe('the readers by URL scheme', () => {
     expect(tokenFor('null')).toBeUndefined()
     setToken('null', 'c'.repeat(64))
     expect(tokenFor('null')).toBeUndefined()
+    // beside it, the token of a store of https is kept for its origin: the guard is the scheme's
+    takeFragmentToken(page, 'https://readers.invalid/stores/lobule/result.zarr')
+    expect(tokenFor('https://readers.invalid')).toBe('c'.repeat(64))
     // the pool's message to a worker carries none
     const sent: WorkerRequest[] = []
     const spawn = (): PoolWorker => ({
