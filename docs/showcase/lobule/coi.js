@@ -2,7 +2,7 @@
 // isolation to every response of the demo, which GitHub Pages cannot send itself. An isolated page
 // has SharedArrayBuffer, which the kernel pool needs for the selected CPU threads.
 //
-// The viewer's live mode registers it (viewer/src/live/isolation.ts) and reloads once when it
+// The viewer's live mode registers it (src/live/isolation.ts) and reloads once when it
 // takes control (guarded in sessionStorage, so a page it cannot isolate stays on one thread and
 // never reloads in a loop). `?coi=0` in the page's URL skips it: the page then loads as the server
 // sends it, not isolated.

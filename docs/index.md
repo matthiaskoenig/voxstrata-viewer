@@ -16,13 +16,13 @@
 { .button-row }
 
 The viewer shows the results of [voxstrata](https://matthiaskoenig.github.io/voxstrata/) in the
-browser: the fields and cell values of
-a `result/4` store ([Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) on
-the mesh over time, and, for a scene made from a slide, the slide under the mesh. A 3D result it
-shows in 3D, cut by an axis-aligned plane ([The 3D view](#the-3d-view)), or on a slice by that plane
-([3D results](#3d-results)). The same viewer shows a run in the browser as it is
-computed: the [lobule demo](showcase/lobule-demo.md) is the viewer in live mode. It draws with
-WebGPU, and it loads only what it shows: one output time of one field is one chunk of the store.
+browser: the fields and cell values of a `result/4` store
+([Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) on the mesh over time,
+and, for a scene made from a slide, the slide under the mesh. A 3D result it shows in 3D, cut by an
+axis-aligned plane ([The 3D view](#the-3d-view)), or on a slice by that plane ([3D
+results](#3d-results)). The same viewer shows a run in the browser as it is computed: the [lobule
+demo](showcase/lobule-demo.md) is the viewer in live mode. It draws with WebGPU, and it loads only
+what it shows: one output time of one field is one chunk of the store.
 
 The studies and scripts these pages name by a path such as `testdata/studies/...` or
 `scripts/examples/...` are those of the simulator's repository,
@@ -36,10 +36,11 @@ The viewer's page opens an example: the SPT study on the default lobule
 an output every minute, [Example studies](https://matthiaskoenig.github.io/voxstrata/examples/)),
 the fields S and P and the cell values of the SPT model in each of the 5,902 elements at 31 output
 times. It opens on S and P at 16 min, when S has filled the lobule from the portal veins and P, made
-by the cells, rises towards the central vein. The site's build in CI runs it with the native
-voxstrata and publishes its store beside the page, `showcase/app/example/result.zarr` (about 15 MB,
-of which the first view loads 190 kB: the mesh, S and P at the time shown, and their range over all
-times from the extents); nothing of it is in the repository.
+by the cells, rises towards the central vein. The simulator's release runs it with the native
+voxstrata and attaches its store to the release in `voxstrata-showcase-<version>.tar`; the site's
+build takes it from there and publishes it beside the page, `showcase/app/example/result.zarr`
+(about 15 MB, of which the first view loads 190 kB: the mesh, S and P at the time shown, and their
+range over all times from the extents); nothing of it is in the repository.
 
 The page's element names that view, and a link to the page with [URL
 parameters](#url-parameters) shows another one of the example:
@@ -66,20 +67,21 @@ The example's perfusion is drawn over it: its pressure lines and flow arrows
 ## The 3D example
 
 [The viewer's page of the 3D example](showcase/app3d/index.html) (`showcase/app3d/`) opens the same
-study on a 3D lobule (`testdata/studies/lobules3d/viewer_example.study.json`, one lobule 300 um
-high in 130,505 tetrahedra, [Example
+study on a 3D lobule (`testdata/studies/lobules3d/viewer_example.study.json`, one lobule 300 um high
+in 130,505 tetrahedra, [Example
 studies](https://matthiaskoenig.github.io/voxstrata/examples/#3d-lobules)), 30 min with an output
 every 2 min: the fields S and P and the cell values of the SPT model at 16 output times, shown in
 the 3D view ([The 3D view](#the-3d-view)), the lobule cut across z at mid-height, z = 150 um, on S
 and P at 16 min as the 2D example; the 2D slice of that plane ([3D results](#3d-results)) is one
-click away. The site's build in CI runs it with the native voxstrata on 2 processes of 2 threads
-against the debug-checked PETSc of CI (3.7 min on 4 CPUs of a workstation, 2.2 min with the
+click away. The simulator's release runs it with the native voxstrata on 2 processes of 2 threads
+against the debug-checked PETSc of its CI (3.7 min on 4 CPUs of a workstation, 2.2 min with the
 optimized dependencies of [The native 3D
 examples](https://matthiaskoenig.github.io/voxstrata/results/2026-12-lobule-3d-examples/); at most
-20 min on the runner) and publishes its store beside the page, `showcase/app3d/example/result.zarr`
-(about 157 MB, at most 200 MB, most of it the cell values; the first view loads 2.7 MB: the mesh, S
-and P at the time shown, and their range over all times from the extents). Its element is that of
-the 2D page with `view="3d"`, and its links take the slice, the view and its camera as well:
+20 min on the runner) and attaches its store to the release in the same archive; the site's build
+publishes it beside the page, `showcase/app3d/example/result.zarr` (about 157 MB, at most 200 MB,
+most of it the cell values; the first view loads 2.7 MB: the mesh, S and P at the time shown, and
+their range over all times from the extents). Its element is that of the 2D page with `view="3d"`,
+and its links take the slice, the view and its camera as well:
 
 - [`showcase/app3d/?slice=x:0&side=above&time=960&vars=P&cam=...`][app3d-cut]: P in the half of
   the lobule at x > 0, seen onto its cut at x = 0 through the central vein, from the portal walls
@@ -115,7 +117,7 @@ of CI, so the site does not run it: `scripts/examples/vessels_ged.sh` makes the 
 maintainer publishes it as the asset of a prerelease of voxstrata
 (`example-vessels-ged-<short sha>`, data only, its notes naming the study, the commit, the command
 and the sha256). The site's build downloads that asset, checks it against the sha256 pinned in
-`.github/workflows/docs.yml` (a mismatch fails the build) and publishes the store beside the page,
+the simulator's `.github/workflows/docs.yml` (a mismatch fails the build) and publishes the store beside the page,
 `showcase/vessels/example/result.zarr` (154.7 MB of files, the tar 155.0 MB; at most 200 MB).
 The viewer loads the mesh, SI at the time shown and its range over all times from the extents,
 with flow data for the enabled pressure lines. A new store is a new release and a new pin.
@@ -127,7 +129,7 @@ same pull request: at a clean checkout of the bump's commit, on 16 free cores of
 `WASI_SDK_PATH` set when wasi-sdk is not in `~/opt/wasi-sdk`: the native build's bindings use its
 libclang, see the [README](https://github.com/matthiaskoenig/voxstrata#requirements)) and prints the
 `gh release create` command of the prerelease `example-vessels-ged-<short sha>` and the
-`VESSELS_URL` and `VESSELS_SHA256` to pin in `.github/workflows/docs.yml`; the paragraph below,
+`VESSELS_URL` and `VESSELS_SHA256` to pin in the simulator's `.github/workflows/docs.yml`; the paragraph below,
 the commands of [Building it locally](#building-it-locally) and the one of
 [Example
 studies](https://matthiaskoenig.github.io/voxstrata/examples/#gadoxetate-through-the-tissue) then
@@ -520,7 +522,7 @@ The site's [voxel example](showcase/voxel/index.html) (`docs/showcase/voxel/inde
 viewer, `<voxstrata-viewer result="example/result.zarr" budget="128" view="3d" mode="volume"
 vars="ged">`, on the [run on the site](#the-run-on-the-site) of the hepatobiliary trees study
 (`testdata/studies/voxels/vessels_10_ged_trees_bile.study.json`, set 10 at 1000 um over its first
-600 s, made by the site's build), in the 3D view's volume of `ged`; the table below the viewer
+600 s, made by the simulator's release), in the 3D view's volume of `ged`; the table below the viewer
 gives the voxels, store, wall time, GPU and commit of the larger [reference
 runs](#the-reference-runs). Its `?result=` opens any other store, of another origin too, and its
 other parameters are those of every viewer's page ([URL parameters](#url-parameters)).
@@ -724,8 +726,8 @@ three; the first trace of a page also compiles its shader, 0.6 s).
 
 ### The run on the site
 
-The voxel example's page shows the run the site's build makes at each deploy on the CI runner's
-CPU: the bile study at 1000 um over its first 600 s (`scripts/examples/voxel_example_study.py`,
+The voxel example's page shows the run the simulator's release makes on its CI runner's CPU and
+attaches in `voxstrata-showcase-<version>.tar`: the bile study at 1000 um over its first 600 s (`scripts/examples/voxel_example_study.py`,
 200 000 voxels, 61 output times, about 30 MB of store), on 2 threads, its timing in its **About
 this run**. `scripts/bundle.sh` also takes further stores, `<name>=<result.zarr>`, and puts
 each beside the page as `<name>/result.zarr`, where `?result=<name>/result.zarr` opens it.
@@ -747,7 +749,7 @@ Three were made on 2026-12-09 from main at `b3d0c88c` on hu-gpu (`--device cuda 
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------ | ---------- | -------- | --------- |
 | `bile-200um`  | Set 10 with trees and the bile phase (the bile study at 200 um): `ged`, `ged_bile`, the cells and the MRI over 1800 s, 181 output times, every image from level 1 at each time and from level 0 at 0, 600, 1200 and 1800 s | 25 000 000 (500 x 500 x 100) | 9.6 GB | 6 min 12 s | RTX 4090 | single    |
 | `trees-200um` | The same without the bile phase: no `bile`, no `ged_bile`, the cell model `gdeobdtpa_liver.xml` (that of `vessels_10_ged_trees_cells.study.json`)                                                                          | 25 000 000 (500 x 500 x 100) | 7.3 GB | 2 min 56 s | RTX 4090 | single    |
-| `docs-1000um` | The site's own run of the voxel example as `.github/workflows/docs.yml` makes it: the bile study at 1000 um over its first 600 s, 61 output times, the MRI and the images at level 1 (CI runs it on the CPU)               | 200 000 (100 x 100 x 20)     | 35 MB  | 12.3 s     | RTX 4090 | single    |
+| `docs-1000um` | The site's run of the voxel example as the simulator's release makes it: the bile study at 1000 um over its first 600 s, 61 output times, the MRI and the images at level 1 (CI runs it on the CPU)                        | 200 000 (100 x 100 x 20)     | 35 MB  | 12.3 s     | RTX 4090 | single    |
 
 Four were made on 2026-12-09 and 10 from main at `b3f2aef8` on hu-hpc, the cluster of
 [On a Slurm cluster](https://matthiaskoenig.github.io/voxstrata/slurm/) (`scripts/slurm/submit.sh
@@ -1530,7 +1532,7 @@ up, in light and dark.
 
 ## Building it locally
 
-The site's build in CI puts the viewer's build and the example's store beside the page
+The site's build puts the viewer's build and the example's store beside the page
 (`scripts/bundle.sh <site dir> <page> [<name>=<result.zarr> ...]`). Locally, with a store of your
 own, made in the simulator's checkout:
 

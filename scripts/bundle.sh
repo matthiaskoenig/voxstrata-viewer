@@ -7,8 +7,9 @@
 # - the colour scheme and styles every page loads from the folder above it,
 #   docs/showcase/page.js and docs/showcase/page.css, in <site>/showcase/, as the site's build puts
 #   them there;
-# - the viewer's icons (favicons, touch icon, web manifest), public/, in
-#   <site>/assets/brand/voxstrata-viewer/, which every page links.
+# - the viewer's icons (favicons, touch icon, web manifest), docs/assets/brand/voxstrata-viewer, in
+#   <site>/assets/brand/voxstrata-viewer/, where the site's build puts them and every page links
+#   them.
 #
 # The pages and what they take:
 #
@@ -46,13 +47,17 @@ PKG="$ROOT/node_modules/@voxstrata/wasm"
 }
 [[ -d "$ROOT/node_modules" ]] || { echo "no node_modules: run npm ci" >&2; exit 2; }
 
-# <name>=<result.zarr>: a name of a-z, 0-9 and -, not viewer (the folder of the build)
+# <name>=<result.zarr>: a name of a-z, 0-9 and -, not viewer (the folder of the build), each once
+# (the folder <page>/<name>/ of its store)
+declare -A named=()
 for store in "${STORES[@]}"; do
   name="${store%%=*}"
   [[ "$store" == *=* && "$name" =~ ^[a-z0-9][a-z0-9-]*$ && "$name" != viewer ]] || {
     echo "not <name>=<result.zarr> of a name of a-z, 0-9 and -, nor viewer: $store" >&2
     exit 2
   }
+  [[ -z "${named[$name]:-}" ]] || { echo "the store name $name is given twice" >&2; exit 2; }
+  named[$name]=1
   [[ -f "${store#*=}/zarr.json" ]] || { echo "no store at ${store#*=} (no zarr.json)" >&2; exit 2; }
 done
 
@@ -121,7 +126,7 @@ cp "$SHOWCASE/$PAGE/index.html" "$OUT/"
 cp "$SHOWCASE/page.js" "$SHOWCASE/page.css" "$SITE/showcase/"
 mkdir -p "$SITE/assets/brand"
 rm -rf "$SITE/assets/brand/voxstrata-viewer"
-cp -R "$ROOT/public" "$SITE/assets/brand/voxstrata-viewer"
+cp -R "$ROOT/docs/assets/brand/voxstrata-viewer" "$SITE/assets/brand/"
 for store in "${STORES[@]}"; do
   name="${store%%=*}"
   rm -rf "${OUT:?}/$name"

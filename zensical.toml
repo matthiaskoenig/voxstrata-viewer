@@ -16,8 +16,16 @@ exclude_docs = """
 /superpowers/
 """
 
-# the row of buttons of the overview
-extra_css = ["stylesheets/extra.css"]
+# the identity, the simulator's with the viewer's mark: its self-hosted fonts
+# (`docs/stylesheets/fonts.css`) and its palette, type and mark (`docs/stylesheets/brand.css`); the
+# row of buttons of the overview (`docs/stylesheets/extra.css`)
+extra_css = ["stylesheets/fonts.css", "stylesheets/brand.css", "stylesheets/extra.css"]
+# the equations of the HCC demo's page, typeset by MathJax (`docs/javascripts/mathjax.js`), as on
+# the simulator's site
+extra_javascript = [
+  "javascripts/mathjax.js",
+  "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js",
+]
 
 # The overview (the viewer and its parameters), the showcase, watching runs, the two reports and
 # development. The showcase's pages are the HTML pages of `docs/showcase/`, which
@@ -42,6 +50,14 @@ nav = [
 
 [project.theme]
 language = "en"
+# the identity (the viewer's icons, `docs/assets/brand/voxstrata-viewer`, which the dev server
+# serves too, vite.config.ts): `overrides/` puts the mark in the header
+# (partials/logo.html), the touch icon and the web manifest in the head (main.html) and the license
+# and funding in the footer (partials/copyright.html); the fonts are the site's own
+# (`docs/stylesheets/fonts.css`), so the theme loads none from Google Fonts
+custom_dir = "overrides"
+favicon = "assets/brand/voxstrata-viewer/favicon.svg"
+font = false
 features = [
   "content.action.edit",
   "content.code.copy",
@@ -61,7 +77,8 @@ features = [
 ]
 
 # The palette toggle: the system's scheme, light or dark. The showcase's pages take the one chosen
-# here (`docs/showcase/page.js`, from the key the toggle stores).
+# here (`docs/showcase/page.js`, from the key the toggle stores). The colours are the identity's
+# (`primary` and `accent` custom, `docs/stylesheets/brand.css`).
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
 toggle.icon = "lucide/sun-moon"
@@ -70,12 +87,16 @@ toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 
@@ -90,6 +111,7 @@ def_list = {}
 md_in_html = {}
 tables = {}
 toc.permalink = true
+pymdownx.arithmatex = { generic = true }
 # units such as mM*um^2/s: an asterisk inside a word is no emphasis
 pymdownx.betterem = { smart_enable = "all" }
 pymdownx.details = {}

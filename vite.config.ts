@@ -22,9 +22,9 @@ import { defineConfig } from 'vitest/config'
 // The live demo's study and scenes are those @voxstrata/wasm ships in live/, imported from the
 // package.
 //
-// The dev server's page (index.html) takes the viewer's icons from public/, served at the root
-// (`publicDir`); the build leaves them out (`copyPublicDir: false`): the pages of the docs link the
-// site's copy.
+// The dev server's page (index.html) takes the viewer's icons from those of the site,
+// docs/assets/brand/voxstrata-viewer, served at the root (`publicDir`); the build leaves them out
+// (`copyPublicDir: false`): the pages of the docs link the site's.
 //
 // The benchmark of the 3D renderers (bench/, with vtk.js, a devDependency) is served by the dev
 // server only: the build has the inputs below and never reaches it (bench/README.md).
@@ -44,7 +44,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [vue({ features: { customElement: true } })],
   base: './',
-  publicDir: 'public',
+  publicDir: 'docs/assets/brand/voxstrata-viewer',
   // the pages' console stays in the browser: the end-to-end tests read it themselves, and the
   // messages the lost-device tests provoke on purpose are no news in the runner's output
   server: { forwardConsole: false, hmr: process.env.VOXSTRATA_VIEWER_E2E !== '1' },

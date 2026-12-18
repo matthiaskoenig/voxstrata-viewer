@@ -69,7 +69,7 @@ the voxel center satisfies
 \mathbf{x}' = (R_z R_y R_x)^T (\mathbf{x}-\mathbf{x}_0).
 \]
 
-The continuous ellipsoid volume is 4πabc/3. To compare shapes at the same
+The continuous ellipsoid volume is \(4\pi abc/3\). To compare shapes at the same
 continuous volume, keep the product of the three semi-axis lengths constant.
 Voxel-center sampling introduces resolution-dependent changes in the discretized
 seed volume. Use the measured initial tumor volume when comparing runs, and refine

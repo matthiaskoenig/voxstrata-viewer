@@ -5,8 +5,9 @@ shows the fields and cell values of a simulation over time with WebGPU: on the m
 store of the finite elements, on the voxels of a `result/5` store of the voxel engine, on the slide
 a scene was made from, and in 3D, cut by a plane, as iso-surfaces or as a volume. A store opens by
 its URL (a static host or object storage), from a local folder, or from `voxstrata serve`, which
-lists its stores and runs and announces each output time as it is written. The viewer also shows a
-run in the browser while it is computed, with the browser build of voxstrata.
+lists its stores and runs and announces each output time as it is written ([Watching
+runs](https://matthiaskoenig.github.io/voxstrata-viewer/serve/)). The viewer also shows a run in the
+browser while it is computed, with the browser build of voxstrata.
 
 **Documentation and showcase: <https://matthiaskoenig.github.io/voxstrata-viewer/>**
 

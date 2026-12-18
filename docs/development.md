@@ -29,8 +29,11 @@ taskset -c 0-9 nice -n 10 npm test
 taskset -c 0-9 nice -n 10 npm run e2e
 ```
 
-The tests that run the simulator's native binary (`target/release/voxstrata` of a checkout beside
-this one) are skipped without it.
+The tests that run the simulator's native binary look for it and for the simulator's studies in
+the directory above this repository (`target/release/voxstrata` and `testdata/`), so they run where
+this repository is checked out inside a checkout of the simulator; `e2e/serve-real.spec.ts` also
+takes the binary from `VOXSTRATA_BIN` or `$CARGO_TARGET_DIR/release/voxstrata`. Elsewhere they are
+skipped.
 
 ## The site
 

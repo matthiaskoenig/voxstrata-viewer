@@ -5,6 +5,8 @@ test-results
 playwright-report
 bench-results.json
 docs
+# the theme's Jinja templates, which Prettier reads as HTML
+overrides
 site
 .cache
 target
