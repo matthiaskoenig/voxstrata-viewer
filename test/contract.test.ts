@@ -76,11 +76,17 @@ async function rewriteRoot(
   await writeFile(file, JSON.stringify(root))
 }
 
+/**
+ * The golden cases which hold a result store (result/4 or result/5); the contract also has cases of
+ * other formats, such as an imported geometry (geometry/1), which the viewer does not read.
+ */
+const RESULT_CASES = MANIFEST.cases.filter((c) => c.formats.some((f) => f.startsWith('result/')))
+
 describe('the readers against the golden stores', () => {
-  test('every_golden_case_opens_with_its_reader', async () => {
-    expect(MANIFEST.cases.length).toBeGreaterThan(0)
+  test('every_golden_result_case_opens_with_its_reader', async () => {
+    expect(RESULT_CASES.length).toBeGreaterThan(0)
     const golden = await Promise.all(
-      MANIFEST.cases.map(async (c) => ({ c, server: await serve(goldenDir(c.name)) })),
+      RESULT_CASES.map(async (c) => ({ c, server: await serve(goldenDir(c.name)) })),
     )
     try {
       for (const { c, server: at } of golden) {
