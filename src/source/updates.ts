@@ -4,9 +4,9 @@
 // host is polled, as a store written by a run on a file server always was.
 import type { serve1, ServeMessage } from '@voxstrata/contract'
 import type { RequestFetch } from './index-fetch'
-import { openResult } from './open'
+import { openResult, openStore } from './open'
 import { TokenRefused, withToken } from './token'
-import type { ResultSource } from './types'
+import type { ResultSource, ViewerSource } from './types'
 
 type RunRecord = serve1.RunRecord
 type StoreEntry = serve1.StoreEntry
@@ -143,9 +143,14 @@ export function pollUpdates(
   return channel
 }
 
-/** The forms of a store's href: `<base>/g/<generation>/stores/<path>/result.zarr`, or without. */
-const HREF_GENERATION = /^(.*?)\/g\/([0-9a-f]{12})\/stores\/(.+)\/result\.zarr\/?$/
-const HREF_PLAIN = /^(.*?)\/stores\/(.+)\/result\.zarr\/?$/
+/**
+ * The forms of a store's href: `<base>/g/<generation>/stores/<path>/result.zarr`, or without; of a
+ * geometry/1 store `<base>/g/<generation>/stores/<path>`, its path ending in its directory
+ * (`geometry.zarr`, `<name>.geometry.zarr`), or without.
+ */
+const HREF_GENERATION =
+  /^(.*?)\/g\/([0-9a-f]{12})\/stores\/(?:(.+)\/result\.zarr|(.+\/|)((?:[^/]+\.)?geometry\.zarr))\/?$/
+const HREF_PLAIN = /^(.*?)\/stores\/(?:(.+)\/result\.zarr|(.+\/|)((?:[^/]+\.)?geometry\.zarr))\/?$/
 
 /** `href` as an absolute URL (relative to the page in a browser). */
 function absolute(href: string): URL {
@@ -165,7 +170,11 @@ function parseHref(href: string): ServerRef | undefined {
   const plain = generation ? undefined : HREF_PLAIN.exec(url.pathname)
   const found = generation ?? plain
   if (!found) return undefined
-  const store = (generation ? found[3] : found[2]) ?? ''
+  // a result's path, else a geometry's (the store directory with what is above it)
+  const [result, above, geometry] = generation
+    ? [found[3], found[4], found[5]]
+    : [found[2], found[3], found[4]]
+  const store = result ?? `${above ?? ''}${geometry ?? ''}`
   let path: string
   try {
     path = store.split('/').map(decodeURIComponent).join('/')
@@ -728,18 +737,18 @@ export async function updatesFor(
 }
 
 /**
- * Opens the store at `href` as it is now: a store made again since the href was given (a bookmark
- * of `g/<generation>/...`, which answers 410 Gone) is opened on the href of the current
- * generation. Returns the source and the href it was opened on. Rejects with the first error
- * where the host is no server or has no newer generation.
+ * Opens the store at `href` (a result or a geometry, open.ts `openStore`) as it is now: a store
+ * made again since the href was given (a bookmark of `g/<generation>/...`, which answers 410 Gone)
+ * is opened on the href of the current generation. Returns the source and the href it was opened
+ * on. Rejects with the first error where the host is no server or has no newer generation.
  */
 export async function openCurrent(
   href: string,
   plain: RequestFetch,
-): Promise<{ source: ResultSource; href: string }> {
+): Promise<{ source: ViewerSource; href: string }> {
   const fetch = withToken(plain)
   try {
-    return { source: await openResult(href, { fetch }), href }
+    return { source: await openStore(href, { fetch }), href }
   } catch (first) {
     // a refused token asks the user, it is not probed again
     if (first instanceof TokenRefused) throw first
@@ -755,6 +764,6 @@ export async function openCurrent(
     }
     if (!entry || entry.generation === server.generation) throw first
     const now = `${server.base}/${entry.href}`
-    return { source: await openResult(now, { fetch }), href: now }
+    return { source: await openStore(now, { fetch }), href: now }
   }
 }

@@ -13,10 +13,12 @@
 // started by itself by `?autoplay=1`, the pressure lines `?plines=1` and the flow arrows
 // `?arrows=1` (their opacity `?aop=0.5`) of a perfusion, each panel's edges `?edges=1;0`, tag
 // outlines `?tags=wall;none`, flow lines `?flines=1;;1`, vessels `?vstyle=tubes;off` and their
-// colour `?vcolour=;tree`, its atlas of `?budget=512` MiB on the GPU, and a store at the output
-// time nearest `?time=960` (s; the live page has no use for it). A store opened from the viewer's
-// form, the variables chosen, the points pinned, the slice, the time, the 3D view, the perfusion
-// drawn and the live page's scene go into the URL, so that a reload or a link shows them again.
+// colour `?vcolour=;tree`, its atlas of `?budget=512` MiB on the GPU, a store at the output time
+// nearest `?time=960` (s; the live page has no use for it), and a geometry store's colour
+// `?colour=flows`, terminals `?terminals=0`, hull `?hull=0` and segment budget `?segments=`. A
+// store opened from the viewer's form, the variables chosen, the points pinned, the slice, the
+// time, the 3D view, the perfusion drawn, a geometry's colour, terminals and hull, and the live
+// page's scene go into the URL, so that a reload or a link shows them again.
 import { register, VIEWER_TAG } from './element'
 import { takeFragmentToken } from './source/token'
 
@@ -53,6 +55,9 @@ const EXAMPLE_VIEW = [
   'flines',
   'vstyle',
   'vcolour',
+  'colour',
+  'terminals',
+  'hull',
 ] as const
 // The hosted example can also serve as a local folder picker.
 const picker = params.get('open') === '1' && !params.get('result') && !viewer.hasAttribute('live')
@@ -89,6 +94,10 @@ for (const name of [
   'flines',
   'vstyle',
   'vcolour',
+  'colour',
+  'terminals',
+  'hull',
+  'segments',
   'theme',
   'autoplay',
   'workers',
@@ -153,6 +162,9 @@ for (const name of [
   'flines',
   'vstyle',
   'vcolour',
+  'colour',
+  'terminals',
+  'hull',
 ] as const) {
   viewer.addEventListener(name, (event) => {
     remember(name, (event as CustomEvent<[string]>).detail[0])

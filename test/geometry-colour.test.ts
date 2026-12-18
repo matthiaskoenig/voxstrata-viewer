@@ -104,7 +104,7 @@ describe('pointColours', () => {
       false,
       'viridis',
     )
-    expect(c[0]).toBe(packed(0xe6, 0xe6, 0xe6))
+    expect(c[0]).toBe(packed(0x6e, 0x76, 0x81))
     expect(c[1]).toBe(mapped(1))
   })
   test('values: the map, the tree where not finite or not positive on log', () => {

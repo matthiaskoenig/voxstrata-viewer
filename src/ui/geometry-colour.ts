@@ -9,8 +9,11 @@ import type { Parsed } from './view3d'
 
 export type Colouring = { by: 'tree' } | { by: 'quantity'; key: string }
 
-/** The colour of what has neither a tree nor a value on the map (the terminals given no colours). */
-export const NEUTRAL = packed(0xe6, 0xe6, 0xe6)
+/**
+ * The colour of what has neither a tree nor a value on the map (the terminals given no colours):
+ * the UI's soft grey, which shows on the light background and on the dark one.
+ */
+export const NEUTRAL = packed(0x6e, 0x76, 0x81)
 
 /**
  * The colouring of `colour=`: `tree`, or a quantity by its key or its name; absent is `tree`, and

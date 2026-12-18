@@ -4,11 +4,14 @@
 // POST, CORS for the origins listed), `/api`, `/api/stores`, `/api/events` (the snapshot, then
 // each change, and a keep-alive comment every 15 s), `/api/runs` and the files of each store under
 // `g/<generation>/stores/<path>/result.zarr` (410 under an older generation) and
-// `stores/<path>/result.zarr`, with ranges. `startReplay` serves golden stores on it as runs that
-// are going: each starts at `written` 0, its root attributes rewritten, and writes one output time
-// more every `stepMs`, with the matching `store` events; the chunks of the times not written yet
-// answer 404. With `runs`, a POST starts a replay of a golden store as a run (`starting`,
-// `running`, `done`), which DELETE stops. As a script:
+// `stores/<path>/result.zarr`, and of each geometry/1 store under `g/<generation>/stores/<path>`
+// and `stores/<path>` (its path the store directory `geometry.zarr` or `<name>.geometry.zarr`),
+// with ranges. `startReplay` serves golden stores on it as runs that are going: each starts at
+// `written` 0, its root attributes rewritten, and writes one output time more every `stepMs`, with
+// the matching `store` events; the chunks of the times not written yet answer 404. A golden
+// geometry/1 store is listed written whole (`done`, no output times), the store directory
+// `geometry.zarr` of a directory of its case's name. With `runs`, a POST starts a replay of a
+// golden store as a run (`starting`, `running`, `done`), which DELETE stops. As a script:
 //
 //   node --experimental-strip-types scripts/replay-serve.ts --store <golden dir>... \
 //     [--step-ms 500] [--port 0] [--token <t> | --no-token] [--runs] [--cors <origin>...]
@@ -19,7 +22,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { serve1, ServeMessage } from '@voxstrata/contract'
 
@@ -169,26 +172,36 @@ function error(message: string): ServeMessage {
   return { type: 'error', message }
 }
 
+/** Whether `name` is a geometry/1 store's directory: `geometry.zarr`, `<name>.geometry.zarr`. */
+function isGeometryDir(name: string): boolean {
+  return /^(.+\.)?geometry\.zarr$/.test(name)
+}
+
 /**
  * The parts of a request path under a store: `[generation, path, key]` of
- * `/g/<generation>/stores/<path>/result.zarr/<key>` (generation undefined for
- * `/stores/<path>/result.zarr/<key>`), undefined for another path or a path trick.
+ * `/g/<generation>/stores/<path>/result.zarr/<key>` and of a geometry/1 store's
+ * `/g/<generation>/stores/<path>/<key>`, `path` ending in its directory (generation undefined for
+ * those under `/stores/`), undefined for another path or a path trick.
  */
 function storePath(raw: string): [string | undefined, string, string] | undefined {
   const generation = /^\/g\/([0-9a-f]{12})(\/stores\/.*)$/.exec(raw)
   const rest = generation ? (generation[2] ?? '') : raw
-  const found = /^\/stores\/(.+?)\/result\.zarr\/(.+)$/.exec(rest)
+  const found = /^\/stores\/(.+)$/.exec(rest)
   if (!found) return undefined
   let parts: string[]
   try {
-    parts = `${found[1] ?? ''}/result.zarr/${found[2] ?? ''}`.split('/').map(decodeURIComponent)
+    parts = (found[1] ?? '').split('/').map(decodeURIComponent)
   } catch {
     return undefined
   }
   if (parts.some((p) => p === '' || p === '.' || p === '..' || p.includes('/') || p.includes('\\')))
     return undefined
-  const at = parts.indexOf('result.zarr')
-  return [generation?.[1], parts.slice(0, at).join('/'), parts.slice(at + 1).join('/')]
+  // the first store directory: a result's `result.zarr` (below its path), a geometry's (its path's
+  // last part)
+  const at = parts.findIndex((p) => p === 'result.zarr' || isGeometryDir(p))
+  if (at < 0 || at === parts.length - 1) return undefined
+  const end = parts[at] === 'result.zarr' ? at : at + 1
+  return [generation?.[1], parts.slice(0, end).join('/'), parts.slice(at + 1).join('/')]
 }
 
 /** The keys of a `RunRequest`: any other is refused, as the server's `deny_unknown_fields`. */
@@ -366,7 +379,7 @@ export async function startServe(options: CoreOptions = {}): Promise<ServeCore> 
     if (raw === '/api' && read) {
       const info: ServeInfo = {
         format: 'serve-1',
-        formats: ['result/4', 'result/5'],
+        formats: ['result/4', 'result/5', 'geometry/1'],
         max_runs: maxRuns,
         runs: maxRuns > 0,
         voxstrata: '0.2.0-rc.3',
@@ -558,13 +571,17 @@ export async function startServe(options: CoreOptions = {}): Promise<ServeCore> 
   }
 }
 
+/** The format of a geometry store (`voxstrata import`), written whole. */
+const GEOMETRY = 'geometry/1'
+
 /** A golden store: its directory, format, output times and root documents as written. */
 interface Golden {
   /** The case's name, its directory's (`fem-2d-lobule`). */
   name: string
-  /** The directory holding `result.zarr`. */
+  /** The directory holding `result.zarr`; of a geometry/1 store, the store directory. */
   dir: string
-  format: 'result/4' | 'result/5'
+  format: 'result/4' | 'result/5' | typeof GEOMETRY
+  /** The output times; 0 of a geometry/1 store. */
   times: number
   /** The study file it was written of (`fem-2d-lobule.study.json`). */
   study: string
@@ -579,6 +596,12 @@ async function readJson(path: string): Promise<Record<string, unknown>> {
 }
 
 async function golden(dir: string): Promise<Golden> {
+  const own = await readJson(join(dir, 'zarr.json')).catch(() => undefined)
+  const format = (own?.attributes as { voxstrata?: { format?: unknown } } | undefined)?.voxstrata
+    ?.format
+  if (own && format === GEOMETRY) {
+    return { name: basename(dir), dir, format: GEOMETRY, times: 0, study: '', root: own }
+  }
   const root = await readJson(join(dir, 'result.zarr', 'zarr.json'))
   const attributes = (root.attributes ?? {}) as Record<string, unknown>
   const voxel = attributes.voxstrata as Record<string, unknown> | undefined
@@ -626,6 +649,18 @@ export function timeIndex(format: string, key: string): number | undefined {
   return index(t) ? Number(t) : undefined
 }
 
+/**
+ * Where a golden store is listed: a result's directory by its name; a geometry/1 store's own
+ * directory where it is named so (`<name>.geometry.zarr`), else the store directory
+ * `<name>/geometry.zarr` of a directory of its name (`geometry-cube-quad/geometry.zarr`).
+ */
+function pathOf(g: Golden): string {
+  if (g.format !== GEOMETRY) return g.name
+  if (isGeometryDir(g.name) && g.name !== 'geometry.zarr') return g.name
+  if (g.name === 'geometry.zarr') return `${basename(dirname(g.dir))}/geometry.zarr`
+  return `${g.name}/geometry.zarr`
+}
+
 /** The root document of `g` as written up to `written`: `written`, and not ended before the end. */
 function rootAt(g: Golden, written: number): Record<string, unknown> {
   const root = structuredClone(g.root)
@@ -666,7 +701,10 @@ interface Replayed {
 }
 
 export interface ReplayOptions extends ServeOptions {
-  /** The golden stores' directories (each holding `result.zarr`), served by their names. */
+  /**
+   * The golden stores' directories (each holding `result.zarr`, or a geometry/1 store's own),
+   * served by their names.
+   */
   stores: string[]
   /** The time between two output times written, ms (default 500). */
   stepMs?: number
@@ -724,12 +762,21 @@ export async function startReplay(options: ReplayOptions): Promise<Replay> {
     times: r.golden.times,
     state: r.written >= r.golden.times ? 'done' : 'running',
     generation: r.generation,
-    href: `g/${r.generation}/stores/${encodePath(r.path)}/result.zarr`,
+    href:
+      r.golden.format === GEOMETRY
+        ? `g/${r.generation}/stores/${encodePath(r.path)}`
+        : `g/${r.generation}/stores/${encodePath(r.path)}/result.zarr`,
   })
 
   const file = async (path: string, key: string): Promise<StoreFile | undefined> => {
     const r = replayed.get(path)
     if (!r) return undefined
+    if (r.golden.format === GEOMETRY) {
+      // written whole: every file is final
+      const local = join(r.golden.dir, ...key.split('/'))
+      const found = await stat(local).catch(() => undefined)
+      return found?.isFile() ? { bytes: await readFile(local), final: true } : undefined
+    }
     const written = r.written
     if (key === 'zarr.json')
       return { bytes: Buffer.from(JSON.stringify(rootAt(r.golden, written))), final: false }
@@ -750,10 +797,11 @@ export async function startReplay(options: ReplayOptions): Promise<Replay> {
     start(request) {
       const g = goldens.find(
         (x) =>
-          request.study === x.name ||
-          request.study === `${x.name}.study.json` ||
-          request.study === x.study ||
-          request.study.endsWith(`/${x.study}`),
+          x.format !== GEOMETRY &&
+          (request.study === x.name ||
+            request.study === `${x.name}.study.json` ||
+            request.study === x.study ||
+            request.study.endsWith(`/${x.study}`)),
       )
       if (!g)
         return {
@@ -883,10 +931,11 @@ export async function startReplay(options: ReplayOptions): Promise<Replay> {
 
   const core = await startServe({ ...options, maxRuns, file, runs: control })
   for (const g of goldens) {
-    const r: Replayed = { golden: g, path: g.name, written: 0, generation: generationOf(g.format) }
-    replayed.set(g.name, r)
+    const path = pathOf(g)
+    const r: Replayed = { golden: g, path, written: 0, generation: generationOf(g.format) }
+    replayed.set(path, r)
     core.setStore(entryOf(r), false)
-    if (!options.hold) schedule(r)
+    if (!options.hold && g.times > 0) schedule(r)
   }
   const close = core.close
   return {
@@ -894,7 +943,8 @@ export async function startReplay(options: ReplayOptions): Promise<Replay> {
     steps,
     play(path) {
       for (const r of replayed.values()) {
-        const held = r.timer === undefined && r.written === 0 && !r.stopped
+        // a geometry/1 store has no output times to write
+        const held = r.timer === undefined && r.golden.times > 0 && r.written === 0 && !r.stopped
         if ((path === undefined || r.path === path) && held) schedule(r)
       }
     },

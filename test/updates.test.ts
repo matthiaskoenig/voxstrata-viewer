@@ -581,6 +581,15 @@ describe('which updates', () => {
       store: 'lobule',
     })
     expect(await serverOf(`${s.base}/somewhere/else`, plain)).toBeUndefined()
+    // a geometry store: its path is its directory, with or without the generation
+    expect(
+      await serverOf(`${s.base}/g/aaaaaaaaaaaa/stores/cube/quad/geometry.zarr`, plain),
+    ).toEqual({ base: s.base, store: 'cube/quad/geometry.zarr', generation: 'aaaaaaaaaaaa' })
+    expect(await serverOf(`${s.base}/stores/quad.geometry.zarr/`, plain)).toEqual({
+      base: s.base,
+      store: 'quad.geometry.zarr',
+    })
+    expect(await serverOf(`${s.base}/stores/cube/quad.zarr`, plain)).toBeUndefined()
   })
 
   test('a_finished_store_is_not_polled', async () => {

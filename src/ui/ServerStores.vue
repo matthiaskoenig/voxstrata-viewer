@@ -1,7 +1,7 @@
 <!--
   The stores and runs of a server (`voxstrata serve`, docs/serve.md), as the page `?store=<server
-  root>` shows them: each store with its kind and the output times written, a link that opens it in
-  the viewer, and the server's runs with their state, a run going stopped by its button. Where the
+  root>` shows them: each store with its kind and the output times written (a geometry/1 store,
+  vessel trees, has none), a link that opens it in the viewer, and the server's runs with their state, a run going stopped by its button. Where the
   server starts runs, "New run" opens a dialog of the request (`RunRequest`: the study and the
   output directory, relative to the served directory, and optionally the engine, the voxel edge
   with the voxel engine, and the threads); Enter starts the run and Escape closes the dialog, and
@@ -20,6 +20,7 @@ import {
   watchServer,
   type ServerView,
 } from '../source/server'
+import { GEOMETRY } from '../source/open'
 import { TokenRefused } from '../source/token'
 
 type RunRecord = serve1.RunRecord
@@ -81,6 +82,7 @@ const runsOn = computed(() => view.value.info?.runs === true)
 function kindOf(entry: StoreEntry): string {
   if (entry.format === 'result/4') return 'finite elements'
   if (entry.format === 'result/5') return 'voxels'
+  if (entry.format === GEOMETRY) return 'vessel trees'
   return entry.format
 }
 
@@ -288,7 +290,12 @@ async function start(): Promise<void> {
         >
           <a class="name" :href="pageOf(entry)">{{ entry.path }}</a>
           <span class="kind">{{ kindOf(entry) }}</span>
-          <span class="progress" :title="`${entry.written} of ${entry.times} output times written`">
+          <!-- a geometry has no output times to count -->
+          <span
+            v-if="entry.format !== GEOMETRY"
+            class="progress"
+            :title="`${entry.written} of ${entry.times} output times written`"
+          >
             <span class="bar" aria-hidden="true">
               <span
                 class="fill"

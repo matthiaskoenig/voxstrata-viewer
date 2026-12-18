@@ -1,16 +1,18 @@
 // The stores and runs of a server in the viewer (`?store=<server root>`), on the replay server
 // (scripts/replay-serve.ts, started here with the golden stores `fem-2d-lobule` and
-// `voxel-lobule`, held until a test lets them write): the list follows the server's events, a store
-// of it opens and draws each output time soon after it is written, a run started from the viewer
-// streams, one stopped says so, and an address that is no server says that once. `voxstrata serve`
-// itself the simulator tests against the same schemas.
+// `voxel-lobule`, held until a test lets them write, and the geometry `geometry-cube-quad`): the
+// list follows the server's events, a store of it opens and draws each output time soon after it
+// is written, a geometry store is listed as vessel trees and opens in the geometry view, a run
+// started from the viewer streams, one stopped says so, and an address that is no server says
+// that once. `voxstrata serve` itself the simulator tests against the same schemas.
 //
 // With VOXSTRATA_VIEWER_SERVE_URL (and VOXSTRATA_VIEWER_SERVE_TOKEN), the tests open that server,
 // a `voxstrata serve` of the golden stores written whole, in place of the replay server: the
 // simulator's CI (its job canary) runs them so against the server of each change. It serves at
-// least `fem-2d-lobule` and `voxel-lobule`, lets the origin of these pages read it (`--cors`) and
-// has started no run. The tests which need the controls of the replay server (a store held, its
-// output times let out one by one, a run held) skip there, saying so.
+// least `fem-2d-lobule` and `voxel-lobule` (and a geometry/1 store, or the test of one skips,
+// saying so), lets the origin of these pages read it (`--cors`) and has started no run. The tests
+// which need the controls of the replay server (a store held, its output times let out one by
+// one, a run held) skip there, saying so.
 import { expect, test } from '@playwright/test'
 import type { serve1 } from '@voxstrata/contract'
 import { startReplay, type Replay } from '../scripts/replay-serve'
@@ -26,6 +28,9 @@ const SERVE_TOKEN = process.env.VOXSTRATA_VIEWER_SERVE_TOKEN ?? ''
 /** Why a test that needs the replay server's controls skips on a real one. */
 const REPLAY_ONLY =
   'needs the replay server (stores held, output times let out): VOXSTRATA_VIEWER_SERVE_URL names a real server'
+/** Why the test of a geometry store skips on a real server which lists none. */
+const NO_GEOMETRY =
+  'needs a geometry/1 store: voxstrata serve lists a directory geometry.zarr or <name>.geometry.zarr'
 const STEP_MS = 1000
 /** How soon after the server writes an output time the viewer shows it, ms. */
 const SHOWN_WITHIN_MS = 1500
@@ -34,7 +39,11 @@ let replay: Replay | undefined
 
 async function start(origin: string, hold = true): Promise<Replay> {
   replay = await startReplay({
-    stores: [goldenDir('fem-2d-lobule'), goldenDir('voxel-lobule')],
+    stores: [
+      goldenDir('fem-2d-lobule'),
+      goldenDir('voxel-lobule'),
+      goldenDir('geometry-cube-quad'),
+    ],
     stepMs: STEP_MS,
     token: TOKEN,
     cors: [origin],
@@ -127,6 +136,28 @@ test('a_server_root_lists_its_stores', async ({ page, baseURL }) => {
     `${s.base}/${stores.find((e) => e.path === 'fem-2d-lobule')?.href ?? ''}`,
   )
   await expect(page.getByText('No runs yet.')).toBeVisible()
+})
+
+test('a_geometry_store_is_listed_as_vessel_trees_and_opens', async ({ page, baseURL }) => {
+  const s = await server(baseURL ?? '')
+  const entry = (await s.stores()).find((e) => e.format === 'geometry/1')
+  // the replay server lists the golden geometry-cube-quad; a real server what it finds
+  test.skip(entry === undefined && SERVE_URL !== undefined, NO_GEOMETRY)
+  if (!entry) throw new Error('the replay server lists no geometry/1 store')
+  expect(entry).toMatchObject({ times: 0, written: 0, state: 'done' })
+  expect(entry.href).toBe(`g/${entry.generation}/stores/${entry.path}`)
+  await openServer(page, s.base, s.token)
+  const row = storeRow(page, entry.path)
+  await expect(row.locator('.kind')).toHaveText('vessel trees')
+  await expect(row.locator('.state')).toHaveText('done')
+  // no output times to count
+  await expect(row.locator('.progress')).toHaveCount(0)
+  await row.getByRole('link', { name: entry.path }).click()
+  const viewer = page.locator('.viewer')
+  await expect(viewer).toHaveAttribute('data-state', 'ready')
+  await expect(page.locator('.geometry-view')).toBeVisible()
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 20_000 })
+  expect(new URL(page.url()).searchParams.get('result')).toBe(`${s.base}/${entry.href}`)
 })
 
 test('a_server_which_wants_a_token_asks_for_it_once', async ({ page, baseURL }) => {

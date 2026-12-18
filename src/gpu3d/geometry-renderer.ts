@@ -56,7 +56,7 @@ export interface GeometryRenderer {
   setTrees(shown: readonly string[]): void
   /**
    * The terminals at `position` (`[P, 3]` um; none: no terminals), each in its colour of
-   * `colours` (RGBA8 as `setVessels`'); none: all in the neutral colour (points.ts `NEUTRAL`).
+   * `colours` (RGBA8 as `setVessels`'); none: all in the neutral colour (geometry-colour.ts `NEUTRAL`).
    */
   setTerminals(position: Float64Array | undefined, colours: Uint32Array | undefined): void
   /** The hull outlined (its 12 edges in `HULL_GREY`); none: no outline. */
