@@ -1,5 +1,9 @@
+import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
+
+/** The voxel engine's sources (`voxel/`), with a trailing separator. */
+const VOXEL_DIR = fileURLToPath(new URL('voxel/', import.meta.url))
 
 // Every component is compiled as a custom element's (`features.customElement`): the viewer lives
 // in the shadow root of `<voxstrata-viewer>` (src/element.ts), into which Vue puts the styles of
@@ -67,8 +71,11 @@ export default defineConfig({
       preserveEntrySignatures: 'exports-only',
       output: {
         // the voxel engine (voxel/) a chunk of its own beside the viewer's module, which imports
-        // it: one module of both would be past the chunks' bound
-        codeSplitting: { groups: [{ name: 'voxel-engine', test: /[\\/]viewer[\\/]voxel[\\/]/ }] },
+        // it: one module of both would be past the chunks' bound. By its path in this repository,
+        // whatever the directory it is checked out in is named.
+        codeSplitting: {
+          groups: [{ name: 'voxel-engine', test: (id) => id.startsWith(VOXEL_DIR) }],
+        },
         entryFileNames: '[name].js',
         chunkFileNames: 'chunks/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
