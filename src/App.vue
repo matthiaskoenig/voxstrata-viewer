@@ -1,20 +1,23 @@
 <!--
-  The viewer: `<voxstrata-viewer result="<url>" slide="<url>" vars="S,P" pins="x,y;x,y" slice="z:150"
-  time="960" view="3d">` (element.ts), and the app's page (main.ts, with `?result=`, `?slide=`,
-  `?vars=`, `?pins=`, `?slice=`, `?time=` and those of the 3D view, `?view=`, `?mode=`, `?cam=`,
-  `?clip=`, `?side=`, `?iso=` and its vessel trees `?trees=`, `?vop=`, `?wtrees=`, and of the
-  perfusion, `?plines=`, `?arrows=` and `?aop=`; of a voxel store's panels `?flines=`, `?vstyle=`
-  and `?vcolour=`). It opens the store at `result` by what it is
-  (openResult) and shows a result/4 store or a result/5 store of the voxel engine (its atlas on the
-  GPU of `budget` MiB), a 3D one on its slice or in 3D; without one, or when it cannot be opened,
-  it asks for a store's URL or its local folder. With `store="<server root>"` (`?store=`) it lists
-  the stores and runs of `voxstrata serve` there (ServerStores.vue), whose links open a store; the
-  address of one store there opens that store. With `live="<url>"` it runs the demo of the bundle
-  at that URL (the HCC voxel study with `scene="hcc"`, or a lobule in 2D or a 3D slab with
-  `scene="slab3d"` or `"slab3d150"`) and shows its frames as they are computed (LiveViewer.vue,
-  the live pages docs/showcase/hcc and docs/showcase/lobule). The variables shown, the pinned
-  points, the slice, the time, the 3D view and the session's choices (looping, edges, each
-  variable's colormap and range mode) stay as stores open and runs start.
+  The viewer: `<voxstrata-viewer result="<url>" slide="<url>" vars="S,P" pins="x,y;x,y"
+  slice="z:150" time="960" view="3d">` (element.ts), and the app's page (main.ts, with `?result=`,
+  `?slide=`, `?vars=`, `?pins=`, `?slice=`, `?time=` and those of the 3D view, `?view=`, `?mode=`,
+  `?cam=`, `?clip=`, `?side=`, `?iso=` and its vessel trees `?trees=`, `?vop=`, `?wtrees=`, and of
+  the perfusion, `?plines=`, `?arrows=` and `?aop=`; of a voxel store's panels `?flines=`,
+  `?vstyle=` and `?vcolour=`; of a geometry `?colour=`, `?terminals=`, `?hull=` and `?segments=`).
+  It opens the store at `result` by what it is (openStore) and shows a result/4 store or a result/5
+  store of the voxel engine (its atlas on the GPU of `budget` MiB), a 3D one on its slice or in 3D,
+  or a geometry/1 store of `voxstrata import` (its vessel trees, GeometryView.vue, with `trees` and
+  `cam` as a result's and a `vstyle` of its own; what one kind of store reads alone is dropped as
+  the other kind opens); without one, or when it cannot be opened, it asks for a store's URL or its
+  local folder. With `store="<server root>"` (`?store=`) it lists the stores and runs of `voxstrata
+  serve` there (ServerStores.vue), whose links open a store; the address of one store there opens
+  that store. With `live="<url>"` it runs the demo of the bundle at that URL (the HCC voxel study
+  with `scene="hcc"`, or a lobule in 2D or a 3D slab with `scene="slab3d"` or `"slab3d150"`) and
+  shows its frames as they are computed (LiveViewer.vue, the live pages docs/showcase/hcc and
+  docs/showcase/lobule). The variables shown, the pinned points, the slice, the time, the 3D view
+  and the session's choices (looping, edges, each variable's colormap and range mode) stay as stores
+  open and runs start.
 -->
 <script setup lang="ts">
 import {
@@ -29,10 +32,11 @@ import {
   watch,
 } from 'vue'
 import type { LiveRun } from './live/run'
-import { openResult } from './source/open'
+import { openStore } from './source/open'
 import { setToken, tokenFor, TokenRefused } from './source/token'
 import { openCurrent } from './source/updates'
-import type { ResultSource, StoreLocation } from './source/types'
+import type { ResultSource, StoreLocation, ViewerSource } from './source/types'
+import GeometryView from './ui/GeometryView.vue'
 import LiveViewer from './ui/LiveViewer.vue'
 import ResultViewer from './ui/ResultViewer.vue'
 import ServerStores from './ui/ServerStores.vue'
@@ -93,6 +97,15 @@ const props = defineProps<{
   flines?: string
   vstyle?: string
   vcolour?: string
+  /**
+   * A geometry's colour (`tree`, or a quantity of its edges by name), its terminals (`0` off, `1`
+   * by tree, or a quantity of theirs), its hull (`1` shown, `0` not) and its segment budget, above
+   * which its trees start as lines (a positive integer).
+   */
+  colour?: string
+  terminals?: string
+  hull?: string
+  segments?: string
   /** `light` or `dark`: the scheme by name; otherwise the page's. */
   theme?: string
   /** `1`: playback starts by itself once the store has two output times (not live). */
@@ -101,7 +114,10 @@ const props = defineProps<{
   live?: string
   /** Live mode: the kernel workers at first, else the machine's cores but one. */
   workers?: string
-  /** Live mode: the scene of the demo, `hcc` (voxel study), `slab3d` or `slab3d150` (a 3D slab); else the 2D lobule. */
+  /**
+   * Live mode: the scene of the demo, `hcc` (voxel study), `slab3d` or `slab3d150` (a 3D slab);
+   * else the 2D lobule.
+   */
   scene?: string
 }>()
 
@@ -114,6 +130,11 @@ function exposeRun(run: LiveRun): void {
 const emit = defineEmits<{
   /** A store was opened from the viewer's own form: its URL. */
   open: [url: string]
+  /**
+   * The store failed to open, or its view failed: none is shown, the message (the error shown)
+   * says why. Not for a token asked for, nor the token's field left.
+   */
+  failed: [message: string]
   /** The user changed the variables shown: as `vars` takes them. */
   vars: [vars: string]
   /** The user changed the pinned points: as `pins` takes them. */
@@ -147,6 +168,16 @@ const emit = defineEmits<{
   flines: [flines: string]
   vstyle: [vstyle: string]
   vcolour: [vcolour: string]
+  /**
+   * The user chose a geometry's colour, its terminals or its hull, as those take them (empty: a
+   * result opened, which drops them; as it drops the other parameters of a geometry alone, and a
+   * geometry those of a result alone).
+   */
+  colour: [colour: string]
+  terminals: [terminals: string]
+  hull: [hull: string]
+  /** Empty: a geometry's segment budget was dropped, as a result opened. */
+  segments: [segments: string]
   /** Live mode: the user chose another scene, as `scene` takes it (empty: the 2D lobule). */
   scene: [scene: string]
 }>()
@@ -256,6 +287,42 @@ function onTags(next: string): void {
   emit('tags', next)
 }
 /**
+ * A geometry's colour, terminals, hull and segment budget now: kept from one geometry to the next
+ * (a quantity the next holds not, it says so and colours by tree), dropped when a result opens.
+ */
+const colour = ref(props.colour)
+const terminals = ref(props.terminals)
+const hull = ref(props.hull)
+const segments = ref(props.segments)
+watch(
+  () => props.colour,
+  (next) => (colour.value = next),
+)
+watch(
+  () => props.terminals,
+  (next) => (terminals.value = next),
+)
+watch(
+  () => props.hull,
+  (next) => (hull.value = next),
+)
+watch(
+  () => props.segments,
+  (next) => (segments.value = next),
+)
+function onColour(next: string): void {
+  colour.value = next
+  emit('colour', next)
+}
+function onTerminals(next: string): void {
+  terminals.value = next
+  emit('terminals', next)
+}
+function onHull(next: string): void {
+  hull.value = next
+  emit('hull', next)
+}
+/**
  * The perfusion drawn, the edges, the vessel trees shown and how the panels draw them
  * (panel-view.ts, flow-view.ts, vessels.ts): kept as stores open and runs start, each as its
  * attribute and its event take it. The tag outlines are not: they are of one store's tags.
@@ -294,10 +361,13 @@ const keep = Object.fromEntries(
   ]),
 )
 
-/** Whether `href` is the address of a store (its `result.zarr`), not of a server's root. */
+/**
+ * Whether `href` is the address of a store (its `result.zarr`, a geometry's `geometry.zarr` or
+ * `<name>.geometry.zarr`), not of a server's root.
+ */
 function isStore(href: string): boolean {
   try {
-    return /\/result\.zarr\/?$/.test(new URL(href, location.href).pathname)
+    return /\/(result|([^/]+\.)?geometry)\.zarr\/?$/.test(new URL(href, location.href).pathname)
   } catch {
     return false
   }
@@ -322,10 +392,10 @@ type Own = 'cam' | 'iso' | 'tags'
 const OWN = ['cam', 'iso', 'tags'] as const
 const own: Record<Own, typeof cam> = { cam, iso, tags }
 /**
- * What of it the host gave in this task: what comes with another store (the attributes set
- * together, which the element hands over one after the other) is that store's.
+ * What of it, and of the vessel style, the host gave in this task: what comes with another store
+ * (the attributes set together, which the element hands over one after the other) is that store's.
  */
-const given = new Set<Own>()
+const given = new Set<Own | 'vstyle'>()
 /** What of it was forgotten in this task, and the host is to be told once the task is done. */
 const forgotten = new Set<Own>()
 for (const name of OWN) {
@@ -342,23 +412,77 @@ for (const name of OWN) {
     },
   )
 }
+/** The kinds of store, whose views read parameters of their own. */
+type Kind = 'result' | 'geometry'
+/** The parameters App holds one by one (the others, `kept`). */
+const singles = { vars, pins, slice, time, view, mode, clip, side, iso, tags }
+const geometryParams = { colour, terminals, hull, segments }
+type Param = keyof typeof singles | keyof typeof geometryParams | Kept
+/**
+ * The parameters of one kind of store alone, which the other kind does not read: dropped when a
+ * store of the other kind opens (the host is told, so the address loses them), also where the
+ * host gave them with it (`?vars=` on a geometry, `?colour=` on a result). Both kinds read the
+ * camera (of one store's mesh: forgotten as another store opens, `forgetOwn`) and the vessel trees
+ * shown, `trees` (a geometry and the results run on it name the same trees): those stay. The
+ * vessel style `vstyle` is either's, read otherwise (a result's per panel, `tubes;off`; a
+ * geometry's one style): it is dropped as a store of the other kind opens, unless the host gave
+ * it with that store (`styleOf`). The page's settings (`budget`, `slide`, `theme`, `autoplay`) are
+ * not of a store's view: they stay too.
+ */
+const ONLY: Record<Kind, readonly Param[]> = {
+  result: [
+    ...(Object.keys(singles) as (keyof typeof singles)[]),
+    ...KEPT.filter((name) => name !== 'trees' && name !== 'vstyle'),
+  ],
+  geometry: Object.keys(geometryParams) as (keyof typeof geometryParams)[],
+}
+/** The kind of store shown last (also once it failed to open another), and that of `vstyle`. */
+let shownKind: Kind | undefined
+/** Undefined: the host's (or the address's), of the store which opens next or is shown. */
+let styleOf: Kind | undefined
 watch(
-  () => props.result,
-  (next) => {
-    if ((next ?? '') !== url.value || folder.value) forgetOwn()
-    url.value = next ?? ''
-    folder.value = undefined
-    typed.value = next ?? ''
-    generation.value++
+  () => props.vstyle,
+  () => {
+    styleOf = undefined
+    given.add('vstyle')
+    setTimeout(() => {
+      given.delete('vstyle')
+    })
   },
 )
+/** `name` dropped, and the host told (empty), where it holds a value. */
+function drop(name: Param): void {
+  const held =
+    name in singles
+      ? singles[name as keyof typeof singles]
+      : name in geometryParams
+        ? geometryParams[name as keyof typeof geometryParams]
+        : undefined
+  if (held) {
+    if (!held.value) return
+    held.value = undefined
+  } else {
+    if (!kept[name as Kept]) return
+    kept[name as Kept] = undefined
+  }
+  ;(emit as (event: Param, value: string) => void)(name, '')
+}
+/** A store of `kind` opens: the other kind's parameters are dropped, so is its vessel style. */
+function opens(kind: Kind): void {
+  for (const name of ONLY[kind === 'result' ? 'geometry' : 'result']) drop(name)
+  if (styleOf !== undefined && styleOf !== kind) drop('vstyle')
+  styleOf = kind
+  shownKind = kind
+}
 
 /**
  * Another store: its mesh and values are others, the camera and the iso levels of the last one
  * are not its (but for what the host gave with it). The host is told at the end of the task,
- * unless its own came with the store meanwhile.
+ * unless its own came with the store meanwhile. The vessel style is of the kind of store shown
+ * last, unless the host gave it with this one.
  */
 function forgetOwn(): void {
+  if (!given.has('vstyle')) styleOf = shownKind
   for (const name of OWN) {
     if (!own[name].value || given.has(name)) continue
     own[name].value = undefined
@@ -369,6 +493,24 @@ function forgetOwn(): void {
     })
   }
 }
+/** Opens the store `next` (none: the empty form), as `result` set to it does. */
+function openResult(next: string | undefined): void {
+  if ((next ?? '') !== url.value || folder.value) forgetOwn()
+  url.value = next ?? ''
+  folder.value = undefined
+  typed.value = next ?? ''
+  generation.value++
+}
+watch(() => props.result, openResult)
+/**
+ * Opens the store `result` names again, whatever is shown: after it failed (`failed`), or after
+ * the viewer's own form opened another. Nothing without `result`.
+ */
+function reopenResult(): void {
+  if (props.result) openResult(props.result)
+}
+// the element's method `reopen()` (`reopen` below is the server's store made again)
+defineExpose({ reopen: reopenResult })
 
 /**
  * What the viewer is keyed by: the opening, and of a voxel store the budget of its atlas, which
@@ -383,7 +525,7 @@ const viewerKey = computed(() =>
 /** How often the server made the store again and it was opened anew (a new viewer each time). */
 const reopened = ref(0)
 /** The server made the store again under a new generation: show the one opened on its href. */
-function reopen(next: ResultSource): void {
+function reopen(next: ViewerSource): void {
   source.value = next
   reopened.value++
   // the address names the generation which is current: a reload opens that
@@ -396,9 +538,18 @@ function reopen(next: ResultSource): void {
 
 type Phase = 'empty' | 'opening' | 'ready' | 'error' | 'token' | 'server'
 const phase = ref<Phase>('empty')
-const source = shallowRef<ResultSource>()
+const source = shallowRef<ViewerSource>()
+/** The store open as a result, or as a geometry. */
+const resultSource = computed<ResultSource | undefined>(() =>
+  source.value?.kind === 'geometry' ? undefined : source.value,
+)
+const geometrySource = computed(() =>
+  source.value?.kind === 'geometry' ? source.value : undefined,
+)
 const error = ref('')
-/** The origin of the server which asked for a token, the token typed, and whether it was refused. */
+/**
+ * The origin of the server which asked for a token, the token typed, and whether it was refused.
+ */
 const tokenOrigin = ref('')
 const tokenTyped = ref('')
 const tokenRefused = ref(false)
@@ -444,7 +595,7 @@ watch(
     // the start of the store's opening, which the first picture's gate counts from
     performance.mark('voxstrata:open')
     try {
-      let opened: ResultSource
+      let opened: ViewerSource
       if (typeof next === 'string') {
         // a store made again since its address was kept opens on the current generation's
         const found = await openCurrent(next, (request) => fetch(request))
@@ -455,9 +606,11 @@ watch(
           emit('open', found.href)
         }
       } else {
-        opened = await openResult(next)
+        opened = await openStore(next)
       }
       if (mine !== generation.value) return
+      // before its view reads them
+      opens(opened.kind === 'geometry' ? 'geometry' : 'result')
       source.value = opened
       phase.value = 'ready'
       tokenBusy.value = false
@@ -486,12 +639,13 @@ watch(
   { immediate: true },
 )
 
-// a voxel store's probe reads through workers of its own: they end with the store shown
+// a voxel store's probe reads through workers of its own, a geometry's reads end: with the store
+// shown
 watch(source, (_, before) => {
-  if (before?.kind === 'voxel') before.close()
+  if (before?.kind === 'voxel' || before?.kind === 'geometry') before.close()
 })
 onBeforeUnmount(() => {
-  if (source.value?.kind === 'voxel') source.value.close()
+  if (source.value?.kind === 'voxel' || source.value?.kind === 'geometry') source.value.close()
 })
 
 /** A message as a sentence: the sources write theirs to be quoted after a colon. */
@@ -504,6 +658,7 @@ function fail(message: string): void {
   error.value = sentence(message)
   phase.value = 'error'
   source.value = undefined
+  emit('failed', error.value)
 }
 
 /** Opens the store again with the token typed (once); a server's list, lists it again. */
@@ -646,10 +801,30 @@ const state = computed(() => (isLive ? 'live' : phase.value))
       @status="(s) => (status = s)"
       @run="exposeRun"
     />
-    <ResultViewer
-      v-else-if="source"
+    <GeometryView
+      v-else-if="geometrySource"
       :key="viewerKey"
-      :source="source"
+      :source="geometrySource"
+      :colour="colour"
+      :terminals="terminals"
+      :hull="hull"
+      :segments="segments"
+      :vstyle="kept.vstyle"
+      :trees="kept.trees"
+      :cam="cam"
+      @colour="onColour"
+      @terminals="onTerminals"
+      @hull="onHull"
+      @vstyle="keep.vstyle"
+      @trees="keep.trees"
+      @cam="onCam"
+      @status="(s) => (status = s)"
+      @error="fail"
+    />
+    <ResultViewer
+      v-else-if="resultSource"
+      :key="viewerKey"
+      :source="resultSource"
       :budget="props.budget"
       :slide="props.slide"
       :vars="vars"
@@ -698,9 +873,8 @@ const state = computed(() => (isLive ? 'live' : phase.value))
       <p v-else-if="phase === 'error'" class="message" role="alert">{{ error }}</p>
       <p v-else-if="notice" class="soft">{{ notice }}</p>
       <p v-else-if="phase !== 'server'" class="soft">
-        Open a result of voxstrata run: the URL of its result.zarr{{
-          pickFolder ? ', or its folder' : ''
-        }}.
+        Open a result of voxstrata run or a geometry of voxstrata import: the URL of its result.zarr
+        or geometry.zarr{{ pickFolder ? ', or its folder' : '' }}.
       </p>
       <form
         v-if="phase === 'token'"

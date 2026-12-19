@@ -254,6 +254,56 @@ describe('the replay server', () => {
     expect((await get(r, '/stores/voxel-lobule/result.zarr/fields/P/0/c/0/0/0/0')).status).toBe(404)
   })
 
+  test('a_geometry_store_is_listed_done_without_times_and_its_files_served', async () => {
+    const r = await replay({
+      stores: [goldenDir('fem-2d-lobule'), goldenDir('geometry-cube-quad')],
+      runs: true,
+    })
+    const info = (await (await get(r, '/api')).json()) as ServeMessage
+    expect(info.type === 'info' && info.formats).toEqual(['result/4', 'result/5', 'geometry/1'])
+    const listed = (await (await get(r, '/api/stores')).json()) as ServeMessage
+    expectValid(listed, '/api/stores')
+    if (listed.type !== 'stores') throw new Error('no listing')
+    // the golden case as `voxstrata serve` lists a store directory geometry.zarr of its name
+    const entry = listed.stores.find((s) => s.format === 'geometry/1')
+    expect(entry).toMatchObject({
+      path: 'geometry-cube-quad/geometry.zarr',
+      times: 0,
+      written: 0,
+      state: 'done',
+    })
+    expect(entry?.href).toBe(`g/${entry?.generation ?? ''}/stores/geometry-cube-quad/geometry.zarr`)
+    const root = await get(r, `/${entry?.href ?? ''}/zarr.json`)
+    expect(root.status).toBe(200)
+    expect(root.headers.get('content-type')).toBe('application/json')
+    const { attributes } = (await root.json()) as { attributes: { voxstrata: { format: string } } }
+    expect(attributes.voxstrata.format).toBe('geometry/1')
+    // its arrays, once and for all under their generation, also as /stores/<path>
+    const chunk = await get(r, `/${entry?.href ?? ''}/graphs/trees.A/edges/flows/c/0`)
+    expect(chunk.status).toBe(200)
+    expect(chunk.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+    const plain = await get(r, '/stores/geometry-cube-quad/geometry.zarr/zarr.json')
+    expect(plain.status).toBe(200)
+    expect(plain.headers.get('cache-control')).toBe('no-cache')
+    expect(
+      (await get(r, '/g/000000000000/stores/geometry-cube-quad/geometry.zarr/zarr.json')).status,
+    ).toBe(410)
+    expect((await get(r, `/${entry?.href ?? ''}/graphs/none/zarr.json`)).status).toBe(404)
+    // it is no study: no run of it is started
+    const run = await fetch(`${r.base}/api/runs`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'run_request', study: 'geometry-cube-quad', out: 'runs/g' }),
+    })
+    expect(run.status).toBe(400)
+    // it is written whole: nothing to play, no event beyond its first
+    r.play()
+    const seen = await events(r, (s) =>
+      storeEvents(s, 'fem-2d-lobule').some((m) => m.state === 'done'),
+    )
+    expect(storeEvents(seen, 'geometry-cube-quad/geometry.zarr')).toHaveLength(1)
+  })
+
   test('the_access_rules_are_those_of_voxstrata_serve', async () => {
     const page = 'http://127.0.0.1:5181'
     const r = await replay({ hold: true, runs: true, cors: [page] })

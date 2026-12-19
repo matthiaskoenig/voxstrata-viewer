@@ -53,8 +53,9 @@ jobs:
           path: ${{ runner.temp }}/showcase
           key: showcase-${{ hashFiles('showcase.lock.json', 'scripts/showcase.mjs') }}
       - name: Fetch the showcase's stores
-        # into $RUNNER_TEMP/showcase/<page>/<name>/result.zarr; a download whose sha256 or a store
-        # whose format differs from its pin fails the job, naming it
+        # into $RUNNER_TEMP/showcase/<page>/<name>/result.zarr (geometry.zarr of the trees' sets);
+        # a download whose sha256 or a store whose format differs from its pin fails the job,
+        # naming it
         if: steps.showcase.outputs.cache-hit != 'true'
         run: node scripts/showcase.mjs "$RUNNER_TEMP/showcase"
       - name: Save the showcase's stores
@@ -70,6 +71,12 @@ jobs:
           scripts/bundle.sh site app example="$STORES/app/lobule-2d/result.zarr"
           scripts/bundle.sh site app3d example="$STORES/app3d/lobule-3d/result.zarr"
           scripts/bundle.sh site vessels example="$STORES/vessels/vessels-ged/result.zarr"
+          scripts/bundle.sh site trees \
+            cube-quad-10="$STORES/trees/cube-quad-10/geometry.zarr" \
+            cube-quad-100="$STORES/trees/cube-quad-100/geometry.zarr" \
+            cube-quad-1000="$STORES/trees/cube-quad-1000/geometry.zarr" \
+            cube-quad-10000="$STORES/trees/cube-quad-10000/geometry.zarr" \
+            cube-quad-100000="$STORES/trees/cube-quad-100000/geometry.zarr"
           scripts/bundle.sh site voxel example="$STORES/voxel/voxel-bile-1000um/result.zarr"
           scripts/bundle.sh site lobule
           scripts/bundle.sh site hcc
@@ -86,6 +93,7 @@ jobs:
           VOXSTRATA_VIEWER_SITE_APP3D_STORE: ${{ runner.temp }}/showcase/app3d/lobule-3d/result.zarr
           VOXSTRATA_VIEWER_SITE_VESSELS_STORE: ${{ runner.temp }}/showcase/vessels/vessels-ged/result.zarr
           VOXSTRATA_VIEWER_SITE_VOXEL_STORE: ${{ runner.temp }}/showcase/voxel/voxel-bile-1000um/result.zarr
+          VOXSTRATA_VIEWER_SITE_TREES_STORE: ${{ runner.temp }}/showcase/trees
         run: npx playwright test e2e/site.spec.ts --project e2e
       - name: Upload the tests' results
         if: failure()

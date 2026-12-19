@@ -77,6 +77,32 @@ describe("the tubes' colours", () => {
     expect(made.length).toBeGreaterThan(buffers)
     expect(pass.solidsVersion).toBeGreaterThan(version)
   })
+
+  test('a_colour_per_segment_is_a_band_each_and_a_new_colouring_writes_the_colours_alone', () => {
+    const { device, made, writes } = fakeDevice()
+    const pass = new TubePass(device, 'rgba8unorm', 4)
+    const state = new VesselState()
+    state.setBox({ min: [0, 0, 0], max: [30, 10, 10] })
+    state.setVessels(VESSELS)
+    state.setSegmentColours(Uint32Array.from([10, 11, 12]))
+    expect(Array.from(state.bands?.first ?? [])).toEqual([0, 1, 2, 3])
+    expect(Array.from(state.bands?.at ?? [])).toEqual([0, 0, 0])
+    pass.upload(state, [15, 5, 5])
+    const buffers = made.length
+    const version = pass.solidsVersion
+    const colour = Uint32Array.from([20, 21, 22])
+    state.setSegmentColours(colour)
+    pass.upload(state, [15, 5, 5])
+    expect(made.length).toBe(buffers)
+    expect(pass.solidsVersion).toBe(version)
+    expect(writes.at(-2)).toEqual({ label: 'tube band colours', data: colour })
+    // none: by tree, no bands
+    state.setSegmentColours(undefined)
+    expect(state.bands).toBeUndefined()
+    expect(() => {
+      state.setSegmentColours(Uint32Array.from([1, 2]))
+    }).toThrow('2 colours for 3 segments')
+  })
 })
 
 describe("the pieces' colours", () => {

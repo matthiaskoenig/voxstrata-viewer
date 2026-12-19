@@ -16,6 +16,9 @@
 # - app (the viewer's page), app3d (the 3D example) and vessels (the vessel tree example): one
 #   result/4 store, example=<result.zarr>, copied to <page>/example/result.zarr, which the page
 #   opens by default;
+# - trees (the cube trees): geometry/1 stores of `voxstrata import`, one or more <name>=<geometry.zarr>
+#   (cube-quad-10 ... cube-quad-100000), each copied to <page>/<name>/geometry.zarr, which the
+#   page's choice of the set opens;
 # - voxel (the voxel example): result/5 stores of the voxel engine, example=<result.zarr> and any
 #   further <name>=<result.zarr>, each copied to <page>/<name>/result.zarr (which
 #   `?result=<name>/result.zarr` opens there);
@@ -30,14 +33,14 @@
 #   worker coi.js, which makes the page cross-origin isolated (docs/showcase/lobule/coi.js), and
 #   for lobule its simulation worker worker.mjs.
 #
-# Usage: scripts/bundle.sh <site dir> <page> [<name>=<result.zarr> ...]
+# Usage: scripts/bundle.sh <site dir> <page> [<name>=<store> ...]
 # Needs: the viewer's packages (npm ci), @voxstrata/wasm among them. The build runs in a process
 # group of its own, which ends with the script on INT, TERM and HUP: the end-to-end tests run it
 # with a time limit.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-USAGE="usage: scripts/bundle.sh <site dir> <page> [<name>=<result.zarr> ...]"
+USAGE="usage: scripts/bundle.sh <site dir> <page> [<name>=<store> ...]"
 SITE="${1:?$USAGE}"
 PAGE="${2:?$USAGE}"
 shift 2
@@ -45,18 +48,18 @@ STORES=("$@")
 SHOWCASE="$ROOT/docs/showcase"
 PKG="$ROOT/node_modules/@voxstrata/wasm"
 [[ "$PAGE" =~ ^[a-z0-9]+$ && -f "$SHOWCASE/$PAGE/index.html" ]] || {
-  echo "no page docs/showcase/$PAGE/index.html (app, app3d, vessels, voxel, lobule or hcc)" >&2
+  echo "no page docs/showcase/$PAGE/index.html (app, app3d, vessels, trees, voxel, lobule or hcc)" >&2
   exit 2
 }
 [[ -d "$ROOT/node_modules" ]] || { echo "no node_modules: run npm ci" >&2; exit 2; }
 
-# <name>=<result.zarr>: a name of a-z, 0-9 and -, not viewer (the folder of the build), each once
+# <name>=<store>: a name of a-z, 0-9 and -, not viewer (the folder of the build), each once
 # (the folder <page>/<name>/ of its store)
 declare -A named=()
 for store in "${STORES[@]}"; do
   name="${store%%=*}"
   [[ "$store" == *=* && "$name" =~ ^[a-z0-9][a-z0-9-]*$ && "$name" != viewer ]] || {
-    echo "not <name>=<result.zarr> of a name of a-z, 0-9 and -, nor viewer: $store" >&2
+    echo "not <name>=<store> of a name of a-z, 0-9 and -, nor viewer: $store" >&2
     exit 2
   }
   [[ -z "${named[$name]:-}" ]] || { echo "the store name $name is given twice" >&2; exit 2; }
@@ -64,7 +67,8 @@ for store in "${STORES[@]}"; do
   [[ -f "${store#*=}/zarr.json" ]] || { echo "no store at ${store#*=} (no zarr.json)" >&2; exit 2; }
 done
 
-# a store's contract: result/4 holds it in the root attribute "version", result/5 in "contract"
+# a store's contract: result/4 holds it in the root attribute "version", result/5 in "contract",
+# geometry/1 in "format"
 has_contract() {
   grep -q "\"$1\": *\"$2\"" "$3/zarr.json"
 }
@@ -76,6 +80,16 @@ case "$PAGE" in
       echo "no result/4 store at ${STORES[0]#*=} (another version in zarr.json: rerun the study)" >&2
       exit 2
     }
+    ;;
+  trees)
+    [[ ${#STORES[@]} -ge 1 ]] ||
+      { echo "the page trees takes the stores <name>=<geometry.zarr>" >&2; exit 2; }
+    for store in "${STORES[@]}"; do
+      has_contract format geometry/1 "${store#*=}" || {
+        echo "no geometry/1 store at ${store#*=} (another format in zarr.json: a result store takes no part here)" >&2
+        exit 2
+      }
+    done
     ;;
   voxel)
     [[ " ${STORES[*]%%=*} " == *" example "* ]] ||
@@ -134,11 +148,13 @@ cp "$SHOWCASE/page.js" "$SHOWCASE/page.css" "$SITE/showcase/"
 mkdir -p "$SITE/assets/brand"
 rm -rf "$SITE/assets/brand/voxstrata-viewer"
 cp -R "$ROOT/docs/assets/brand/voxstrata-viewer" "$SITE/assets/brand/"
+folder=result.zarr
+[[ "$PAGE" != trees ]] || folder=geometry.zarr
 for store in "${STORES[@]}"; do
   name="${store%%=*}"
   rm -rf "${OUT:?}/$name"
   mkdir -p "$OUT/$name"
-  cp -R "${store#*=}" "$OUT/$name/result.zarr"
+  cp -R "${store#*=}" "$OUT/$name/$folder"
 done
 if [[ "$PAGE" == lobule || "$PAGE" == hcc ]]; then
   mkdir -p "$OUT/sbmlsim-core"

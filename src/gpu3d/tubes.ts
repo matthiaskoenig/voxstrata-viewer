@@ -1,13 +1,13 @@
-// The vessel trees in the 3D view: a lit tube along each segment of a result's trees
-// (`Vessels`), coloured by its tree (or by colours of its own along it, `VesselState.bands`: the
-// voxel viewer's lumen concentrations), cut by the mesh's box and the clip plane
-// (shaders/tube.wgsl). `tubeSet` makes the tubes on the CPU, once per result: the segments which
-// reach into the box (the trees reach beyond it), each a round cone from its own radius at its
-// start to that of the widest segment of its tree which continues from its end (tapered where
-// the radii of joined segments differ; a cylinder otherwise), its ends rounded, so that the
-// segments of a tree join without a gap. `TubePass` draws them, instanced (a quad facing the
-// eye per tube, or its box seen end-on or from near it; the tube traced in it per pixel, and per
-// sample where its outline crosses the pixel), on the mesh's centre as the surface is.
+// The vessel trees in the 3D view: a lit tube along each segment of a result's trees (`Vessels`),
+// coloured by its tree (or by colours of its own along it, `VesselState.bands`: the voxel viewer's
+// lumen concentrations, the geometry view's colour of each segment), cut by the mesh's box and the
+// clip plane (shaders/tube.wgsl). `tubeSet` makes the tubes on the CPU, once per result: the
+// segments which reach into the box (the trees reach beyond it), each a round cone from its own
+// radius at its start to that of the widest segment of its tree which continues from its end
+// (tapered where the radii of joined segments differ; a cylinder otherwise), its ends rounded, so
+// that the segments of a tree join without a gap. `TubePass` draws them, instanced (a quad facing
+// the eye per tube, or its box seen end-on or from near it; the tube traced in it per pixel, and
+// per sample where its outline crosses the pixel), on the mesh's centre as the surface is.
 //
 // Opaque (the default) the tubes are drawn as any surface, before the tissue's, which a
 // see-through tissue then blends over: so they show through it at any of its opacities, and
@@ -252,11 +252,37 @@ export class VesselState {
   whole = false
   tubes: TubeSet | undefined
   private box: Box3 | undefined
+  /** The starts of the bands of `setSegmentColours`, one band per segment: kept for its count. */
+  private segmentBands: { first: Uint32Array; at: Float32Array } | undefined
 
   setVessels(vessels: Vessels | undefined): void {
     if (vessels === this.vessels) return
     this.vessels = vessels
     this.make()
+  }
+
+  /**
+   * Each segment of the vessels in one colour of its own, `colours[k]` that of segment k (RGBA8
+   * sRGB, red the low byte): the bands of one band per segment; none: each by its tree. Colours of
+   * as many segments as before keep the bands' starts, so that the tubes keep theirs and only the
+   * colours are written again (`TubePass.upload`).
+   */
+  setSegmentColours(colours: Uint32Array | undefined): void {
+    if (!colours) {
+      this.bands = undefined
+      return
+    }
+    const n = this.vessels?.radius.length ?? 0
+    if (colours.length !== n) {
+      throw new Error(`${String(colours.length)} colours for ${String(n)} segments`)
+    }
+    if (this.segmentBands?.at.length !== n) {
+      this.segmentBands = {
+        first: Uint32Array.from({ length: n + 1 }, (_, k) => k),
+        at: new Float32Array(n),
+      }
+    }
+    this.bands = { ...this.segmentBands, colour: colours }
   }
 
   /** The mesh's box (um), which cuts the trees but whole. */

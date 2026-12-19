@@ -8,7 +8,8 @@
 The viewer of [voxstrata](https://github.com/matthiaskoenig/voxstrata)'s results in the browser. It
 shows the fields and cell values of a simulation over time with WebGPU: on the mesh of a `result/4`
 store of the finite elements, on the voxels of a `result/5` store of the voxel engine, on the slide
-a scene was made from, and in 3D, cut by a plane, as iso-surfaces or as a volume. A store opens by
+a scene was made from, and in 3D, cut by a plane, as iso-surfaces or as a volume. A `geometry/1`
+store of vessel trees (`voxstrata import`) opens as tubes in 3D, coloured by tree or by a quantity. A store opens by
 its URL (a static host or object storage), from a local folder, or from `voxstrata serve`, which
 lists its stores and runs and announces each output time as it is written ([Watching
 runs](https://matthiaskoenig.github.io/voxstrata-viewer/serve/)). The viewer also shows a run in the

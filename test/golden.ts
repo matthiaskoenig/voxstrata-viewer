@@ -5,7 +5,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export type GoldenCase =
-  'fem-2d-lobule' | 'fem-3d-lobule' | 'fem-vessels' | 'voxel-lobule' | 'voxel-vessels'
+  | 'fem-2d-lobule'
+  | 'fem-3d-lobule'
+  | 'fem-vessels'
+  | 'voxel-lobule'
+  | 'voxel-vessels'
+  | 'geometry-cube-quad'
+  | 'geometry-slide-field'
 
 /** The directory of the golden case `name` in the package: read-only by convention. */
 export function goldenDir(name: GoldenCase): string {

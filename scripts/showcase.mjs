@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Fetches the stores of the showcase's pages, as showcase.lock.json pins them among the release
-// assets of the simulator (matthiaskoenig/voxstrata), into <out dir>/<page>/<name>/result.zarr:
+// assets of the simulator (matthiaskoenig/voxstrata), into <out dir>/<page>/<name>/result.zarr
+// (geometry.zarr of a geometry store):
 //
 // - a store of the release's showcase archive (voxstrata-showcase-<version>.tar, which holds each
 //   store as <name>.result.zarr.tar beside its manifest.json), or a store of its own tar (an
 //   example's prerelease, which holds result.zarr), each URL downloaded once;
 // - each download checked against its pinned sha256, and each store's format (the root's
-//   attribute "version" of result/4, "voxstrata"."contract" of result/5) against its pinned one:
+//   attribute "version" of result/4, "voxstrata"."contract" of result/5, "voxstrata"."format" of
+//   geometry/1) against its pinned one:
 //   a store that differs fails the script, named <page>/<name>, and is not left in <out dir>, as
 //   does a download which fails after its retries, named with its URL;
 // - each tar listed before it is unpacked: regular files and directories only (no symbolic or hard
@@ -102,11 +104,18 @@ async function download(url, file) {
   }
 }
 
-/** The format of the store `store` (a result.zarr), as its root's attributes name it. */
+/** The folders a store is unpacked as: a result's, a geometry's. */
+const STORE_FOLDERS = ['result.zarr', 'geometry.zarr']
+
+/**
+ * The format of the store `store` (a result.zarr or geometry.zarr), as its root's attributes name
+ * it: "voxstrata"."contract" of result/5, "voxstrata"."format" of geometry/1, "version" of
+ * result/4.
+ */
 async function formatOf(store) {
   const root = JSON.parse(await readFile(join(store, 'zarr.json'), 'utf8'))
   const attributes = root.attributes ?? {}
-  return attributes.voxstrata?.contract ?? attributes.version
+  return attributes.voxstrata?.contract ?? attributes.voxstrata?.format ?? attributes.version
 }
 
 /** The options of every extraction: the owners and modes the tar names are not taken over. */
@@ -142,33 +151,39 @@ function members(label, file, url) {
 }
 
 /**
- * Unpacks the result.zarr of the tar `file` (from `url`) into the folder `into`: the tar's members
- * checked first (`members`).
+ * Unpacks the result.zarr or geometry.zarr of the tar `file` (from `url`) into the folder `into`:
+ * the tar's members checked first (`members`). The folder's name: the store's.
  */
 function unpackStore(label, file, url, into) {
-  const listed = [...members(label, file, url)].find(([name]) => name.startsWith('result.zarr/'))
-  if (!listed) throw new PinError(`${label}: no result.zarr in ${url}`)
-  // the folder as the tar names it: `result.zarr` or `./result.zarr`
-  const top = listed[1].slice(0, listed[1].length - listed[0].length) + 'result.zarr'
-  tar(label, ['-xf', file, '-C', into, ...EXTRACT, top])
+  const names = members(label, file, url)
+  for (const folder of STORE_FOLDERS) {
+    const listed = [...names].find(([name]) => name.startsWith(`${folder}/`))
+    if (!listed) continue
+    // the folder as the tar names it: `result.zarr` or `./result.zarr`
+    const top = listed[1].slice(0, listed[1].length - listed[0].length) + folder
+    tar(label, ['-xf', file, '-C', into, ...EXTRACT, top])
+    return folder
+  }
+  throw new PinError(`${label}: no result.zarr or geometry.zarr in ${url}`)
 }
 
 /**
- * Unpacks the result.zarr of the store `entry` from the tar `file` into the folder `into`: from
- * <name>.result.zarr.tar of a showcase archive, or from the tar of the store itself.
+ * Unpacks the store `entry` from the tar `file` into the folder `into`: from
+ * <name>.result.zarr.tar (or <name>.geometry.zarr.tar) of a showcase archive, or from the tar of
+ * the store itself. The folder it unpacks as: result.zarr or geometry.zarr.
  */
-function unpack(entry, label, file, into, work) {
+async function unpack(entry, label, file, into, work) {
   const entries = members(label, file, entry.url)
-  if (!entries.has('manifest.json')) {
-    unpackStore(label, file, entry.url, into)
-    return Promise.resolve()
+  if (!entries.has('manifest.json')) return unpackStore(label, file, entry.url, into)
+  const inners = STORE_FOLDERS.map((folder) => `${entry.name}.${folder}.tar`)
+  const inner = inners.find((candidate) => entries.has(candidate))
+  if (inner === undefined) throw new PinError(`${label}: no ${inners.join(' or ')} in ${entry.url}`)
+  tar(label, ['-xf', file, '-C', work, ...EXTRACT, entries.get(inner)])
+  try {
+    return unpackStore(label, join(work, inner), `${inner} of ${entry.url}`, into)
+  } finally {
+    await rm(join(work, inner))
   }
-  const inner = `${entry.name}.result.zarr.tar`
-  const listed = entries.get(inner)
-  if (listed === undefined) throw new PinError(`${label}: no ${inner} in ${entry.url}`)
-  tar(label, ['-xf', file, '-C', work, ...EXTRACT, listed])
-  unpackStore(label, join(work, inner), `${inner} of ${entry.url}`, into)
-  return rm(join(work, inner))
 }
 
 async function main(args) {
@@ -210,8 +225,8 @@ async function main(args) {
       const staged = join(work, 'store')
       await rm(staged, { recursive: true, force: true })
       await mkdir(staged)
-      await unpack(entry, label, got.file, staged, work)
-      const format = await formatOf(join(staged, 'result.zarr'))
+      const folder = await unpack(entry, label, got.file, staged, work)
+      const format = await formatOf(join(staged, folder))
       if (format !== entry.format) {
         throw new PinError(`${label}: a store of ${String(format)}, not the pinned ${entry.format}`)
       }
@@ -219,7 +234,7 @@ async function main(args) {
       await rm(target, { recursive: true, force: true })
       await mkdir(dirname(target), { recursive: true })
       await rename(staged, target)
-      console.log(`the store ${label} (${format}) in ${join(target, 'result.zarr')}`)
+      console.log(`the store ${label} (${format}) in ${join(target, folder)}`)
     }
   } catch (error) {
     console.error(error instanceof PinError ? error.message : String(error))

@@ -8,3 +8,5 @@ bench-results.json
 site/
 .cache/
 target/
+# the agents' plans and their working notes
+.superpowers/

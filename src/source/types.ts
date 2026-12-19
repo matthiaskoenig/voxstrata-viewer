@@ -387,3 +387,62 @@ export interface CourseOptions {
 
 /** What the viewer draws: a result on a mesh or a voxel store. */
 export type ResultSource = MeshSource | VoxelSource
+
+/**
+ * A quantity of a geometry store to colour by: a datum of the edges or of the nodes of its graphs,
+ * the radius of the edges, or a datum of its terminals.
+ */
+export interface Quantity {
+  /** Unique: `edges/<name>`, `nodes/<name>`, `radius`, `points/<name>`. */
+  key: string
+  /** The name of the datum as the store writes it (`radius` for the edges' `radius_um`). */
+  name: string
+  /** What it is a value of: an edge, a node (shown per edge as the mean of its two), a terminal. */
+  on: 'edges' | 'nodes' | 'radius' | 'points'
+  /** The unit the store holds it in (its attribute `units`); `shownUnit` gives the one shown. */
+  unit: string
+}
+
+/** The terminals of the vessel trees of a geometry store (`points/<source>.terminals`). */
+export interface Terminals {
+  /** `[P, 3]` row-major, the position of each terminal, um. */
+  position: Float64Array
+  /** `[P]` the tree of each terminal: its index in the `trees` of the vessels. */
+  tree: Uint32Array
+  /** The data of the terminals (`on: 'points'`). */
+  quantities: Quantity[]
+}
+
+/**
+ * A geometry/1 store, as `voxstrata import` writes it: its vessel graphs as segments, their data
+ * by quantity, their terminals and the hull they fill. It holds no times.
+ */
+export interface GeometrySource {
+  readonly kind: 'geometry'
+  /** Where it is: its URL, the name of its folder, or a label of a store without either. */
+  readonly href: string
+  /** The store's name in words. */
+  readonly title: string
+  readonly dimension: 2 | 3
+  /** The box of every source of the store (`bounds_um`), um; z from 0 to 0 in 2D. */
+  readonly box: Box3
+  /** The hull the vessels fill (the params `hull.lo.*`, `hull.hi.*`), where the store gives it. */
+  readonly hull: Box3 | undefined
+  /** The edges of every graph, in the order of the graphs' names; undefined for no graph. */
+  readonly vessels: Vessels | undefined
+  /** The quantities of the edges: the radius, the data of the edges, then those of the nodes. */
+  readonly quantities: Quantity[]
+  /** The terminals, undefined for none. */
+  readonly terminals: Terminals | undefined
+  /**
+   * The values of the quantity `key`, in its stored unit: one per edge of `vessels` (a node datum
+   * as the mean of the edge's two nodes) or one per terminal; read at the first request. NaN
+   * where a graph lacks the datum.
+   */
+  values(key: string, signal?: AbortSignal): Promise<Float64Array>
+  /** Ends the reads; a later `values` rejects. */
+  close(): void
+}
+
+/** What the viewer opens: a result or a geometry store. */
+export type ViewerSource = ResultSource | GeometrySource

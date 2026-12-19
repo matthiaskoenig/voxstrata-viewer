@@ -22,10 +22,14 @@ export const NO_TREES = 'none'
 
 /**
  * The trees of `trees=` among the result's `trees`, in their order: all for none given, none for
- * `none`; a name the result has not is left out, and said; all of them where it names none the
- * result has.
+ * `none`; a name the result has not is left out, and said (of `what`, the store's kind); all of
+ * them where it names none the result has.
  */
-export function parseTrees(text: string | undefined, trees: readonly string[]): Parsed<string[]> {
+export function parseTrees(
+  text: string | undefined,
+  trees: readonly string[],
+  what = 'result',
+): Parsed<string[]> {
   if (!text) return { value: [...trees], note: '' }
   if (text === NO_TREES) return { value: [], note: '' }
   const given = text.split(',').filter(Boolean)
@@ -33,7 +37,7 @@ export function parseTrees(text: string | undefined, trees: readonly string[]): 
   const known = trees.filter((name) => given.includes(name))
   if (unknown.length === 0) return { value: known, note: '' }
   const which =
-    `The result has no vessel tree${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')} ` +
+    `The ${what} has no vessel tree${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')} ` +
     `(it has ${trees.join(', ')})`
   if (known.length === 0) return { value: [...trees], note: `${which}: all are shown.` }
   return { value: known, note: `${which}.` }

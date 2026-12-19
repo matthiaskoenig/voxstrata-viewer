@@ -1,15 +1,21 @@
 // The readers against the golden stores of the pinned @voxstrata/contract: every case of its
 // manifest opens with the reader of its format, served by scripts/serve.ts as the viewer reads a
-// store; the formats the viewer reads are the contract's result formats; and a golden store whose
-// key or version drifted is refused, naming what it found.
+// store (a geometry/1 case through openStore, which opens either kind); the formats the viewer
+// reads are the contract's result formats; and a golden store whose key or version drifted is
+// refused, naming what it found.
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FORMATS, RESULT_FEM, RESULT_VOXEL } from '@voxstrata/contract'
+import {
+  FORMATS,
+  GEOMETRY as CONTRACT_GEOMETRY,
+  RESULT_FEM,
+  RESULT_VOXEL,
+} from '@voxstrata/contract'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { serve, type Served } from '../scripts/serve'
-import { FORMATS_READ, openResult } from '../src/source/open'
+import { FORMATS_READ, GEOMETRY, openResult, openStore } from '../src/source/open'
 import { copyGolden, goldenDir, type GoldenCase } from './golden'
 
 interface Manifest {
@@ -76,11 +82,11 @@ async function rewriteRoot(
   await writeFile(file, JSON.stringify(root))
 }
 
-/**
- * The golden cases which hold a result store (result/4 or result/5); the contract also has cases of
- * other formats, such as an imported geometry (geometry/1), which the viewer does not read.
- */
+/** The golden cases which hold a result store (result/4 or result/5). */
 const RESULT_CASES = MANIFEST.cases.filter((c) => c.formats.some((f) => f.startsWith('result/')))
+
+/** The golden cases which are a geometry store (geometry/1), the case's directory the store. */
+const GEOMETRY_CASES = MANIFEST.cases.filter((c) => c.formats.includes(GEOMETRY))
 
 describe('the readers against the golden stores', () => {
   test('every_golden_result_case_opens_with_its_reader', async () => {
@@ -100,6 +106,36 @@ describe('the readers against the golden stores', () => {
     } finally {
       await Promise.all(golden.map(({ server: at }) => at.close()))
     }
+  })
+
+  test('every_golden_geometry_case_opens_as_a_geometry', async () => {
+    expect(GEOMETRY_CASES.length).toBeGreaterThan(0)
+    for (const c of GEOMETRY_CASES) {
+      const at = await serve(goldenDir(c.name))
+      try {
+        const source = await openStore(at.url)
+        expect(source.kind, c.name).toBe('geometry')
+        if (source.kind === 'geometry') source.close()
+      } finally {
+        await at.close()
+      }
+    }
+  })
+
+  test('a_golden_geometry_store_is_no_result', async () => {
+    const at = await serve(goldenDir('geometry-cube-quad'))
+    try {
+      await expect(openResult(at.url)).rejects.toThrow(
+        `the store at ${at.url} is a geometry/1 store, not a result`,
+      )
+    } finally {
+      await at.close()
+    }
+  })
+
+  test('the_geometry_format_is_the_pinned_contract', () => {
+    expect(GEOMETRY).toBe(CONTRACT_GEOMETRY)
+    expect(MANIFEST.formats).toContain(GEOMETRY)
   })
 
   test('the_formats_read_equal_the_pinned_contract', () => {

@@ -10,13 +10,21 @@
 // without SI on its first variable), cut across z through the terminal beads, its walls among the
 // outlines. The page of the voxel example (docs/showcase/voxel) is the one viewer on a result/5
 // store: it opens its run in the 3D view's volume with its record, and a store of another origin by
-// `?result=`.
+// `?result=`. The page of the cube trees (docs/showcase/trees) opens a geometry store, its set of
+// 1000 terminals per tree, coloured by tree with the terminals and the hull; the choice of the set
+// (a click, or the arrow keys of its radio group) opens another, keeping the colour and the
+// terminals, and goes into the URL, which a reload or a link opens again with its set checked; a
+// set which failed to open, or which a store of the viewer's form replaced, opens again when
+// chosen (the element's `reopen()`), while the set shown, chosen again, stays as it is.
 //
 // The stores: the golden stores of the pinned @voxstrata/contract (fem-2d-lobule, fem-3d-lobule,
-// fem-vessels and voxel-vessels), or the showcase's stores of showcase.lock.json, which
-// `node scripts/showcase.mjs <dir>` fetches and VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names, by the
-// page of the lock (VOXSTRATA_VIEWER_SITE_APP_STORE, ..._APP3D_STORE, ..._VESSELS_STORE,
-// ..._VOXEL_STORE, each a result.zarr), as the docs workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as GitHub Pages serves a project site.
+// fem-vessels, voxel-vessels, and geometry-cube-quad as three sets of the trees page), or the
+// showcase's stores of showcase.lock.json, which `node scripts/showcase.mjs <dir>` fetches and
+// VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names, by the page of the lock
+// (VOXSTRATA_VIEWER_SITE_APP_STORE, ..._APP3D_STORE, ..._VESSELS_STORE, ..._VOXEL_STORE, each a
+// result.zarr; ..._TREES_STORE the folder of the page's sets, <name>/geometry.zarr), as the docs
+// workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as GitHub Pages
+// serves a project site.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -44,6 +52,8 @@ function storeOf(page: string, golden: GoldenCase): string {
   const named = process.env[`VOXSTRATA_VIEWER_SITE_${page.toUpperCase()}_STORE`]
   return named !== undefined && named !== '' ? named : join(goldenDir(golden), 'result.zarr')
 }
+/** The sets of the page of the cube trees which the test site holds (each the golden store). */
+const TREES_SETS = ['cube-quad-1000', 'cube-quad-100', 'cube-quad-10']
 /** The walls of the block of the vessel tree example. */
 const VESSELS_WALLS = ['A_terminal', 'P_terminal', 'V_terminal', 'block']
 /** The time (s) the vessel tree example's page opens its store at. */
@@ -95,12 +105,25 @@ let exampleTimes: Float64Array
 let pages: Served
 
 test.beforeAll(async () => {
-  test.setTimeout(3 * BUNDLE_MS + 60_000)
+  test.setTimeout(4 * BUNDLE_MS + 60_000)
   dir = await mkdtemp(join(tmpdir(), 'voxstrata-viewer-site-'))
   site = join(dir, 'pages/voxstrata-viewer')
   await bundle(site, 'app', [`example=${storeOf('app', 'fem-2d-lobule')}`], BUNDLE_MS)
   await bundle(site, 'app3d', [`example=${storeOf('app3d', 'fem-3d-lobule')}`], BUNDLE_MS)
   await bundle(site, 'vessels', [`example=${storeOf('vessels', 'fem-vessels')}`], BUNDLE_MS)
+  // the page of the cube trees: the golden geometry store as two of its sets, or the lock's stores
+  // (VOXSTRATA_VIEWER_SITE_TREES_STORE: the folder of the page, <name>/geometry.zarr of each set)
+  const trees = process.env.VOXSTRATA_VIEWER_SITE_TREES_STORE
+  await bundle(
+    site,
+    'trees',
+    TREES_SETS.map((name) =>
+      trees !== undefined && trees !== ''
+        ? `${name}=${join(trees, name, 'geometry.zarr')}`
+        : `${name}=${goldenDir('geometry-cube-quad')}`,
+    ),
+    BUNDLE_MS,
+  )
   await bundle(site, 'voxel', [`example=${storeOf('voxel', 'voxel-vessels')}`], BUNDLE_MS)
   const grid = fixtureGrid()
   await writeFixtureResult(join(site, 'stores/other'), {
@@ -504,6 +527,306 @@ test('the vessel example opens in the 3D view', async ({ page }) => {
     exampleQuery(store.times, VESSELS_TIME, ...(real ? [] : [`vars=${first}`])),
   )
 })
+
+test('the cube trees page opens its set and switches to another', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${server.url}voxstrata-viewer/showcase/trees/`)
+  await expect(page).toHaveTitle('Cube trees - voxstrata-viewer')
+  await expect(page.locator('body > header h1')).toHaveText('Viewer, cube trees')
+  expect(await linkTarget(page, 'about the cube trees')).toBe(siteUrl(page, '#the-cube-trees'))
+  // the set of 1000 terminals per tree, coloured by tree, with its terminals by tree and its hull
+  const viewer = page.locator('.viewer')
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+  await expect(viewer).toHaveAttribute('data-busy', 'false')
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-1000'))
+  const colour = page.locator('select[name="colour"]')
+  const terminals = page.locator('select[name="terminals"]')
+  await expect(colour).toHaveValue('tree')
+  await expect(terminals).toHaveValue('1')
+  await expect(page.locator('input[name="hull"]')).toBeChecked()
+  const sets = page.getByRole('radiogroup', { name: 'Terminals per tree' })
+  await expect(sets.getByRole('radio')).toHaveText(['10', '100', '1000', '10000', '100000'])
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['1000'], stops: ['1000'] })
+  // the page's own set stays out of the URL
+  expect(new URL(page.url()).searchParams.get('result')).toBeNull()
+  // tubes are drawn: much of the canvas is not the background (its top left)
+  const png = PNG.sync.read(await page.locator('.geometry-view canvas[role="img"]').screenshot())
+  const bg = png.data.subarray(0, 3).join()
+  let drawn = 0
+  for (let k = 0; k < png.data.length; k += 4) {
+    if (png.data.subarray(k, k + 3).join() !== bg) drawn++
+  }
+  expect(drawn / (png.width * png.height)).toBeGreaterThan(0.01)
+  // coloured by the flows, the terminals by their pressure: kept as the set of 10 opens
+  await colour.selectOption('flows')
+  await terminals.selectOption('pressure')
+  await expect(page.locator('[data-legend="edges"] .bar')).toHaveCount(1)
+  await expect(page.locator('[data-legend="terminals"] .bar')).toHaveCount(1)
+  await expect.poll(() => param(page, 'colour')).toBe('flows')
+  await expect.poll(() => param(page, 'terminals')).toBe('pressure')
+  await sets.getByRole('radio', { name: '10', exact: true }).click()
+  // the set in the URL, as the viewer's form puts a store it opens
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect(colour).toHaveValue('flows')
+  await expect(terminals).toHaveValue('pressure')
+  await expect(page.locator('[data-legend="edges"] .heading')).toHaveText('flows (mL/min)')
+  await expect(page.locator('[data-legend="terminals"] .heading')).toHaveText(
+    'terminal pressure (mmHg)',
+  )
+  await expect(page.locator('[data-legend="edges"] .bar')).toHaveCount(1)
+  await expect(page.locator('[data-legend="terminals"] .bar')).toHaveCount(1)
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:flows', { timeout: 60_000 })
+  // the camera turned (a drag): a reload opens the set of 10 with its colour and camera
+  const canvas = page.locator('.geometry-view canvas[role="img"]')
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('the canvas has no box')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 30, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(() => param(page, 'cam')).toMatch(/^[-\d.]+(,[-\d.]+){5}$/)
+  const cam = param(page, 'cam')
+  await page.reload()
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:flows', { timeout: 60_000 })
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect(colour).toHaveValue('flows')
+  await expect(terminals).toHaveValue('pressure')
+  expect(param(page, 'cam')).toBe(cam)
+  expect(param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+})
+
+test('the cube trees page checks the set of its link and moves the choice by the keys', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${server.url}voxstrata-viewer/showcase/trees/?result=cube-quad-10/geometry.zarr`)
+  const viewer = page.locator('.viewer')
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  const sets = page.getByRole('radiogroup', { name: 'Terminals per tree' })
+  // the one tab stop of the group: its set checked
+  await sets.getByRole('radio', { name: '10', exact: true }).focus()
+  // an arrow moves the choice to the next set and opens it
+  await page.keyboard.press('ArrowRight')
+  await expect(sets.getByRole('radio', { name: '100', exact: true })).toBeFocused()
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['100'], stops: ['100'] })
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-100/geometry.zarr')
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-100'))
+  // back, on again, and Home: the first set
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['100'], stops: ['100'] })
+  await page.keyboard.press('Home')
+  await expect(sets.getByRole('radio', { name: '10', exact: true })).toBeFocused()
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+})
+
+/**
+ * Routes the set of 10000 terminals per tree of the cube trees page (the test site has none) by
+ * `mode()`: `bad`, a root which is no JSON; `token`, the answer of a `voxstrata serve` which wants
+ * a token; `ok`, the files of the set of 10 under its name. The reads of its root are counted.
+ */
+async function routeSet10000(page: Page, mode: () => 'bad' | 'token' | 'ok') {
+  const asked = { root: 0 }
+  await page.route('**/showcase/trees/cube-quad-10000/**', async (route) => {
+    const url = route.request().url()
+    if (url.endsWith('/cube-quad-10000/geometry.zarr/zarr.json')) asked.root++
+    const now = mode()
+    if (now === 'bad') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{' })
+    } else if (now === 'token') {
+      await route.fulfill({
+        status: 401,
+        headers: { 'www-authenticate': 'Bearer realm="voxstrata serve"' },
+        body: 'a token, please',
+      })
+    } else {
+      await route.fulfill({
+        response: await route.fetch({ url: url.replace('/cube-quad-10000/', '/cube-quad-10/') }),
+      })
+    }
+  })
+  return asked
+}
+
+/** Counts the changes of the viewer's `data-state` from now on, in the page. */
+async function countStates(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const viewer = document.querySelector('voxstrata-viewer')?.shadowRoot?.querySelector('.viewer')
+    if (!viewer) throw new Error('no viewer')
+    const counted = window as unknown as { stateChanges: number }
+    counted.stateChanges = 0
+    new MutationObserver((records) => {
+      counted.stateChanges += records.length
+    }).observe(viewer, { attributes: true, attributeFilter: ['data-state'] })
+  })
+}
+
+/**
+ * The changes of the viewer's `data-state` counted since `countStates`, read two animation frames
+ * on: after the tasks of a click before it, and Vue's updates of their state.
+ */
+function stateChanges(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            done((window as unknown as { stateChanges: number }).stateChanges)
+          }),
+        )
+      }),
+  )
+}
+
+/** The page of the cube trees, its set of 1000 shown: its radio group of the sets. */
+async function treesPage(page: Page) {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${server.url}voxstrata-viewer/showcase/trees/`)
+  await expect(page.locator('.viewer')).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  return page.getByRole('radiogroup', { name: 'Terminals per tree' })
+}
+
+/** The whole address of the set `name` of the cube trees page. */
+const wholeSetUrl = (name: string) =>
+  `${server.url}voxstrata-viewer/showcase/trees/${name}/geometry.zarr`
+
+/** The answers of 401 of a server which wants a token, which the browser logs: expected. */
+function dropTokenAnswers(): void {
+  errors = errors.filter((error) => !/\b401\b/.test(error))
+}
+
+test('the cube trees page opens a set again which failed', async ({ page }) => {
+  let mode: 'bad' | 'ok' = 'bad'
+  const asked = await routeSet10000(page, () => mode)
+  const sets = await treesPage(page)
+  const viewer = page.locator('.viewer')
+  const set10000 = sets.getByRole('radio', { name: '10000', exact: true })
+  await set10000.click()
+  await expect(viewer).toHaveAttribute('data-state', 'error', { timeout: 60_000 })
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10000'], stops: ['10000'] })
+  expect(asked.root).toBe(1)
+  // the set which failed, chosen again: asked for again (and failing again)
+  await countStates(page)
+  await set10000.click()
+  await expect.poll(() => asked.root).toBe(2)
+  await expect(viewer).toHaveAttribute('data-state', 'error', { timeout: 60_000 })
+  expect(await stateChanges(page)).toBeGreaterThan(0)
+  // there now, and chosen again: it opens
+  mode = 'ok'
+  await set10000.click()
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10000'), {
+    timeout: 60_000,
+  })
+  await expect(viewer).toHaveAttribute('data-state', 'ready')
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10000'], stops: ['10000'] })
+  expect(param(page, 'result')).toBe('cube-quad-10000/geometry.zarr')
+  expect(asked.root).toBe(3)
+  // the set shown, chosen again: it stays as it is
+  await countStates(page)
+  await set10000.click()
+  expect(await stateChanges(page)).toBe(0)
+  expect(asked.root).toBe(3)
+})
+
+test('the cube trees page opens its set again after the viewer opened another', async ({
+  page,
+}) => {
+  let mode: 'token' | 'ok' = 'token'
+  const asked = await routeSet10000(page, () => mode)
+  const sets = await treesPage(page)
+  const viewer = page.locator('.viewer')
+  const set10000 = sets.getByRole('radio', { name: '10000', exact: true })
+  // the set of 10000 wants a token: its field left, nothing failed and none shown
+  await set10000.click()
+  await page.getByLabel(/^Token for /).press('Escape')
+  await expect(page.getByText(/^Not opened: /)).toBeVisible()
+  await expect(viewer).toHaveAttribute('data-state', 'empty')
+  dropTokenAnswers()
+  // the viewer's form opens the set of 100 by its whole address: checked, in the URL; `result`
+  // still names the set of 10000
+  mode = 'ok'
+  await page.getByLabel('Result URL').fill(wholeSetUrl('cube-quad-100'))
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-100'))
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['100'], stops: ['100'] })
+  expect(param(page, 'result')).toBe(wholeSetUrl('cube-quad-100'))
+  // the set of 10000 chosen: it opens
+  const before = asked.root
+  await set10000.click()
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10000'), {
+    timeout: 60_000,
+  })
+  await expect(viewer).toHaveAttribute('data-state', 'ready')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10000'], stops: ['10000'] })
+  expect(param(page, 'result')).toBe('cube-quad-10000/geometry.zarr')
+  expect(asked.root).toBe(before + 1)
+})
+
+test('the cube trees page keeps its set which the viewer opened by its whole address', async ({
+  page,
+}) => {
+  let mode: 'token' | 'ok' = 'token'
+  const asked = await routeSet10000(page, () => mode)
+  const sets = await treesPage(page)
+  const viewer = page.locator('.viewer')
+  const set10000 = sets.getByRole('radio', { name: '10000', exact: true })
+  await set10000.click()
+  await page.getByLabel(/^Token for /).press('Escape')
+  await expect(page.getByText(/^Not opened: /)).toBeVisible()
+  dropTokenAnswers()
+  // the viewer's form opens the set `result` names, by its whole address: that set, checked
+  mode = 'ok'
+  await page.getByLabel('Result URL').fill(wholeSetUrl('cube-quad-10000'))
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10000'))
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10000'], stops: ['10000'] })
+  // chosen again: the set shown stays as it is
+  const before = asked.root
+  await countStates(page)
+  await set10000.click()
+  expect(await stateChanges(page)).toBe(0)
+  expect(asked.root).toBe(before)
+})
+
+/** The title of the cube trees page's geometry view, whose tooltip is the store's address. */
+const storeOfTrees = (page: Page) => page.locator('.geometry-view h1')
+
+/** The address of the set `name` of the cube trees page, as the view's title holds it. */
+const setUrl = (name: string) => new RegExp(`/trees/${name}/geometry\\.zarr/?$`)
+
+/** The parameter `name` of the page's URL. */
+const param = (page: Page, name: string) => new URL(page.url()).searchParams.get(name)
+
+/** The sets checked of the cube trees page, and those a tab stops at (each by its button). */
+async function setChecked(page: Page): Promise<{ checked: string[]; stops: string[] }> {
+  return page.evaluate(() => {
+    const buttons = [...document.querySelectorAll<HTMLElement>('.sets [role="radio"]')]
+    const of = (keep: (b: HTMLElement) => boolean) =>
+      buttons.filter(keep).map((b) => b.textContent.trim())
+    return {
+      checked: of((b) => b.getAttribute('aria-checked') === 'true'),
+      stops: of((b) => b.tabIndex === 0),
+    }
+  })
+}
 
 /** The view the voxel example's page opens its store in, as `?view=` and `?mode=` take it. */
 const VOXEL_VIEW = '&view=3d&mode=volume'

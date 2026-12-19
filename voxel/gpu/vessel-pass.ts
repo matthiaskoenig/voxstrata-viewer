@@ -124,7 +124,7 @@ export function pieceColours(
 }
 
 /** RGBA8 sRGB packed, red the low byte, opaque. */
-function packed(r: number, g: number, b: number): number {
+export function packed(r: number, g: number, b: number): number {
   return (Math.round(r) | (Math.round(g) << 8) | (Math.round(b) << 16) | (255 << 24)) >>> 0
 }
 

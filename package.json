@@ -19,7 +19,7 @@
     "format": "prettier --write ."
   },
   "dependencies": {
-    "@voxstrata/wasm": "0.2.0",
+    "@voxstrata/wasm": "0.3.0-rc.1",
     "fflate": "0.8.4",
     "zarrita": "0.7.7"
   },
@@ -30,7 +30,7 @@
     "@types/node": "26.6.12",
     "@types/pngjs": "6.0.5",
     "@vitejs/plugin-vue": "6.1.1",
-    "@voxstrata/contract": "0.2.0",
+    "@voxstrata/contract": "0.3.0-rc.1",
     "@webgpu/types": "0.1.74",
     "@zarrita/storage": "0.2.1",
     "ajv": "8.20.0",

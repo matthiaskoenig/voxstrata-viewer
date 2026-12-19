@@ -13,12 +13,14 @@
 [Open the 3D example](showcase/app3d/index.html){ .md-button }
 [Open the vessel tree example](showcase/vessels/index.html){ .md-button }
 [Open the voxel example](showcase/voxel/index.html){ .md-button }
+[Open the cube trees](showcase/trees/index.html){ .md-button }
 { .button-row }
 
 The viewer shows the results of [voxstrata](https://matthiaskoenig.github.io/voxstrata/) in the
 browser: the fields and cell values of a `result/4` store
 ([Contracts](https://matthiaskoenig.github.io/voxstrata/contracts/#result4)) on the mesh over time,
-and, for a scene made from a slide, the slide under the mesh. A 3D result it shows in 3D, cut by an
+and, for a scene made from a slide, the slide under the mesh. A `geometry/1` store of vessel trees
+(`voxstrata import`) it shows as tubes in 3D ([The cube trees](#the-cube-trees)). A 3D result it shows in 3D, cut by an
 axis-aligned plane ([The 3D view](#the-3d-view)), or on a slice by that plane ([3D
 results](#3d-results)). The same viewer shows a run in the browser as it is computed: the [lobule
 demo](showcase/lobule-demo.md) is the viewer in live mode. It draws with WebGPU, and it loads only
@@ -176,6 +178,38 @@ It takes the [URL parameters](#url-parameters) of the other pages:
 [vessels-close]: showcase/vessels/index.html?cam=14000,16000,10500,-45,50,60000
 [vessels-60]: showcase/vessels/index.html?time=60&vars=ged,SI
 [vessels-slice]: showcase/vessels/index.html?view=2d&slice=y:50000&vars=SI
+
+## The cube trees
+
+[The viewer's page of the cube trees](showcase/trees/index.html) (`showcase/trees/`) shows the
+vessel trees grown into a cube of tissue, as `geometry/1` stores: each set holds the same four trees
+(arterial, biliary, portal and venous), the sets `cube-quad-10`, `-100`, `-1000`, `-10000` and
+`-100000` with that many terminals per tree, pinned in `showcase.lock.json`, which the docs workflow
+downloads from a release of voxstrata and `scripts/bundle.sh` puts beside the page as
+`showcase/trees/<set>/geometry.zarr`. The current sets are made with voxstrata 0.3.0-rc.1 at
+commit `8db7f98d6dce`, their [data
+release](https://github.com/matthiaskoenig/voxstrata/releases/tag/example-cube-trees-8db7f98)
+holding each as its own tar. The page opens the set of 1000 terminals per tree; the choice
+of the set in its header (**Terminals per tree**, a click or the arrow keys) sets the element's
+`result` and the page's `?result=`, so that a reload or a link opens that set, and the next set
+keeps the colour and the terminals where it holds that quantity. A geometry has no times: the view
+is the trees as tubes (or lines), coloured by tree or by a quantity of their edges, their terminals
+as dots by tree or by a quantity of theirs, and the hull of the cube, outlined. Its page is the
+element
+
+```html
+<voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" terminals="1" hull="1">
+</voxstrata-viewer>
+```
+
+which takes the geometry's [URL parameters](#url-parameters) (`colour`, `terminals`, `hull`,
+`segments`, `vstyle` and `trees`) and `cam`; a geometry store of another origin opens by
+`?result=`. A geometry of more than 50,000 segments (the 10000 and 100000 sets) starts as lines,
+which turn within 15 ms a frame on an integrated GPU even for the 800,004 segments of the 100000
+set, its tubes offered with a note: they are traced per pixel and cost the GPU 26 ms a frame for
+the 10000 set and over 100 ms for the 100000 set, and as the frames queue the picture lags behind
+the pointer as it turns, by about 0.2 s (231 ms) for the 10000 set and by seconds for the 100000
+set ([The cube trees in the viewer, measured](results/2026-12-cube-trees-viewer.md)).
 
 ## Open a voxel result and show vectors
 
@@ -1230,8 +1264,8 @@ tetrahedra is resampled and drawn in about 65 ms (the gate is 500 ms). These are
 
 ## URL parameters
 
-The viewer's pages (`showcase/app/`, `showcase/app3d/`, `showcase/vessels/` and `showcase/voxel/`)
-take:
+The viewer's pages (`showcase/app/`, `showcase/app3d/`, `showcase/vessels/`, `showcase/voxel/` and
+`showcase/trees/`) take:
 
 - `?open=1` opens the [URL and folder picker](showcase/app/index.html?open=1) on an
   example page. A `?result=` URL takes precedence.
@@ -1240,8 +1274,9 @@ take:
   at its first time on its first variable unless the other parameters say otherwise. A store of
   another origin needs a server which allows it (CORS), as `scripts/serve.ts` does (see [A real
   slide, locally](#a-real-slide-locally)). The viewer tells the kind of store by its root
-  `zarr.json`: a `result/4` store and a `result/5` store of the voxel engine open here (the latter
-  as [Voxel results](#voxel-results) says), and any other version is refused naming it. A
+  `zarr.json`: a `result/4` store, a `result/5` store of the voxel engine (as [Voxel
+  results](#voxel-results) says) and a `geometry/1` store of vessel trees (as [The cube
+  trees](#the-cube-trees) says) open here, and any other version is refused naming it. A
   store written before the rename is refused with `written by slidesim: rerun it with voxstrata`. <!-- voxstrata-rename: keep -->
   Without a store, the viewer's form opens one by its URL or, in Chrome and Edge, from a local
   folder (**Open folder**).
@@ -1296,6 +1331,16 @@ take:
   without it 1. `?wtrees=1`: the whole trees, not cut by the mesh's box. Choosing them updates
   these; a tree the result has not, or an opacity outside 0 to 1, is left out with a note (all the
   trees shown when it names none the result has). A result without vessel trees ignores them.
+- `?colour=tree` or `?colour=<quantity>`: what a geometry store's trees are coloured by, `tree`
+  (their trees' colours, without it) or a quantity of their edges by its name (`?colour=flows`; by
+  its key, `edges/radius`, where names repeat). `?terminals=1`, `0` or `<quantity>`: its terminals
+  by tree (`1`, without it), off (`0`) or by a quantity of theirs (`?terminals=pressure`).
+  `?hull=1` or `?hull=0`: the hull of its cube, outlined (`1`, without it). `?segments=50000`: its
+  segment budget, a positive integer (50000 without it), above which its trees start as lines,
+  not as tubes (`?vstyle=tubes` or `?vstyle=lines` shows either). Choosing them in the view
+  updates the first three; one that is no value or quantity of the store is shown as the default,
+  with a note. Another geometry opened by `?result=` or by the page's element keeps the colour and
+  the terminals where it holds that quantity; a result store ignores all four.
 - `?vectors=velocity` or `?vectors=flux.<field>` selects the voxel
   [vector overlay](#open-a-voxel-result-and-show-vectors), each panel's
   (`?vectors=velocity;`: the first panel's only). Without it, or with `?vectors=off`, the overlay
@@ -1330,8 +1375,8 @@ take:
   where the reader asks the system for reduced motion. The overview of this site opens so.
 
 A value of `?view=`, `?mode=`, `?cam=`, `?clip=`, `?side=`, `?iso=`, `?trees=`, `?vop=`,
-`?wtrees=`, `?plines=`, `?arrows=`, `?aop=`, `?edges=`, `?tags=`, `?flines=`, `?vstyle=` or
-`?vcolour=` which the viewer does not know is said in a note over the panels and shown as the
+`?wtrees=`, `?plines=`, `?arrows=`, `?aop=`, `?edges=`, `?tags=`, `?flines=`, `?vstyle=`,
+`?vcolour=`, `?colour=`, `?terminals=`, `?hull=` or `?segments=` which the viewer does not know is said in a note over the panels and shown as the
 default; the URL then says what is shown.
 
 A store which cannot be opened is reported with the reason, beside a field for another URL; one
@@ -1396,25 +1441,31 @@ page, `budget`, the atlas of a voxel store in MiB (as `?budget=` takes it), `var
 shown (as `?vars=` takes them), `pins`, the pinned points (as `?pins=` takes them), `slice`, the
 slice of a 3D result (as `?slice=` takes it), `time`, the time shown (as `?time=` takes it), `view`,
 `mode`, `cam`, `clip`, `side` and `iso`, the 3D view, `plines`, `arrows` and `aop`, the perfusion
-drawn, `trees`, `vop` and `wtrees`, the vessel trees, `edges`, `tags`, `vectors`, `flines`,
-`vstyle` and `vcolour`, each panel's edges, tag outlines, vectors, flow lines and vessels (as the
-parameters of the same names take them: one value for every panel, `view="3d"`, or one per panel,
-`view="3d;2d"`), `theme` and `autoplay`; `live="<url>"`, the folder of the lobule demo's bundle,
-puts it in live mode, with
-`workers`, the kernel workers at first. It fires `open`, with the URL in `detail[0]`, when a store
-is opened from its own form, `vars`, with the variables in `detail[0]`, when the user changes them
-(and once at first when `vars` names variables the store does not have), `pins`, with the points in
+drawn, `trees`, `vop` and `wtrees`, the vessel trees, `edges`, `tags`, `vectors`, `flines`, `vstyle`
+and `vcolour`, each panel's edges, tag outlines, vectors, flow lines and vessels (as the parameters
+of the same names take them: one value for every panel, `view="3d"`, or one per panel,
+`view="3d;2d"`), `colour`, `terminals`, `hull` and `segments`, a geometry store's colour, terminals,
+hull and segment budget (as the parameters of the same names take them), `theme` and `autoplay`;
+`live="<url>"`, the folder of the lobule demo's bundle, puts it in live mode, with `workers`, the
+kernel workers at first. Its method `reopen()` opens the store of `result` again, whatever is shown:
+after it failed, or after its own form opened another (`result` set to the value it has opens
+nothing), as the page of the cube trees does when its set is chosen again. It fires `open`, with the
+URL in `detail[0]`, when a store is opened from its own form, `failed`, with the error it shows in
+`detail[0]`, when a store fails to open or its view fails (none is shown; not for a token asked for,
+nor its field left), `vars`, with the variables in `detail[0]`, when the user changes them (and once
+at first when `vars` names variables the store does not have), `pins`, with the points in
 `detail[0]` as `pins` takes them (empty: none), when the user pins or removes one (and once at first
 when points of `pins` are dropped), `slice`, with the slice in `detail[0]`, when the user moves it
 (and once at first when `slice` was beyond the mesh or no slice), and `time`, with the time in
 `detail[0]` as `time` takes it, when the user moves the time or pauses (and once at first when
 `time` was no output time: the one shown, or empty for none), and `view`, `mode`, `cam`, `clip`,
 `side`, `iso`, `plines`, `arrows`, `aop`, `trees`, `vop`, `wtrees`, `edges`, `tags`, `vectors`,
-`flines`, `vstyle` and `vcolour`, each with its value in `detail[0]` as its attribute takes it,
-when the user chooses the view, the mode, the clip or its side, moves the camera (`cam` empty: the
-default view), sets an iso level (`iso` also when the mode opening again sets levels to the
-default), switches the pressure lines or the flow arrows or sets the arrows' opacity, chooses the
-vessel trees or their opacity, or a panel's edges, tag outlines, vectors, flow lines or vessels;
+`flines`, `vstyle`, `vcolour`, `colour`, `terminals` and `hull`, each with its value in `detail[0]`
+as its attribute takes it, when the user chooses the view, the mode, the clip or its side, moves the
+camera (`cam` empty: the default view), sets an iso level (`iso` also when the mode opening again
+sets levels to the default), switches the pressure lines or the flow arrows or sets the arrows'
+opacity, chooses the vessel trees or their opacity, or a panel's edges, tag outlines, vectors, flow
+lines or vessels;
 `cam`, `iso` and `tags` empty also when another store opens (unless the page gives them with it);
 and once at first for a value it does not know (the one shown). Points, slices, times and views the
 page sets are shown without one. The element holds the viewer in an open shadow root: the page's

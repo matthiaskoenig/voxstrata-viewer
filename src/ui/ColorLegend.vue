@@ -13,7 +13,8 @@
   colour of the auto range; entered, a value which stays; emptied, off), in fixed point. For cell
   values drawn as iso-surfaces or as the volume (`averaged`), that they are of their average at
   the vertices. A voxel store's image (`info` given) has an `i` beside its name, which opens its
-  description (ImageInfo.vue); another variable says what it is under its name (`hint`).
+  description (ImageInfo.vue); another variable says what it is under its name (`hint`). Its title
+  wraps beside the controls, or (`titleRow`) on a row of its own, whole, the controls under it.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -62,6 +63,11 @@ const props = defineProps<{
    * image of a voxel store.
    */
   info?: ImageDescription | null | undefined
+  /**
+   * The title on a row of its own, wrapping where it is long (its name and unit never cut), the
+   * log switch and the colormap on the row under it; else beside them.
+   */
+  titleRow?: boolean | undefined
 }>()
 
 const modes = computed(() => (props.steady ? STEADY_RANGE_MODES : RANGE_MODES))
@@ -305,7 +311,7 @@ function commit(): void {
     :data-hi="String(range[1])"
     :aria-label="`Legend of ${label}`"
   >
-    <div class="legend-head">
+    <div class="legend-head" :class="{ 'title-row': titleRow }">
       <!-- the `i` right after the name, on its last line where it wraps -->
       <div class="title">
         <h2 class="heading">
@@ -473,6 +479,17 @@ function commit(): void {
   display: inline;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+/* the title on a row of its own, whole; the log switch and the colormap on the row under it, at
+   its end as beside a title */
+.legend-head.title-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.legend-head.title-row .title {
+  flex-basis: 100%;
 }
 
 .title :deep(.info-button) {
