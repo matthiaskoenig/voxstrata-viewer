@@ -1,10 +1,14 @@
 // A geometry/1 store in the app (Chromium with WebGPU on SwiftShader): the golden
 // `geometry-cube-quad` (four vessel trees, their terminals and the hull of the cube they fill)
 // opens in the geometry view, without a time bar: its trees coloured by tree or by a quantity of
-// their edges, which the colour bar shows in the units of the viewer (flows in mL/min, pressures
-// in mmHg); the colour, the trees shown and the rest of the view in the address. The golden
-// `geometry-slide-field` holds no vessel graphs, which the view says; a result store opened
-// afterwards forgets the geometry's colour.
+// their edges, which the colour bar shows in the units of the viewer (flows in mL/min, pressures in
+// mmHg; in log where they span more than a hundredfold), its title on one line; the colour, the
+// trees shown and the rest of the view in the address; all trees hidden leave the hull alone, the
+// legends saying nothing of theirs is drawn, as a quantity without a value says. The golden
+// `geometry-slide-field` holds no vessel graphs, which the view says. Another geometry keeps the
+// colour, the terminals, the hull and the segment budget where it holds them; a result store opened
+// afterwards drops them, as a geometry opened after a result drops the result's parameters (`vars`,
+// `time`, its `vstyle`).
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { serve, type Served } from '../scripts/serve'
@@ -41,6 +45,8 @@ test.afterEach(() => {
 
 /** The parameter `name` of the page's address. */
 const param = (page: Page, name: string) => new URL(page.url()).searchParams.get(name)
+
+const viewer = (page: Page) => page.locator('.viewer')
 
 /** Opens the app on the store at `url` with `query`, and waits for the view `drawn`. */
 async function open(page: Page, url: string, query = '', drawn = 'geometry:tree'): Promise<void> {
@@ -124,15 +130,143 @@ test('a_store_without_vessel_graphs_says_so', async ({ page }) => {
   )
 })
 
-test('a_result_store_opened_afterwards_forgets_the_colour', async ({ page }) => {
+/**
+ * Opens the store at `url` in the page's viewer, as a host does, and waits for its new view (a
+ * shell of `selector`) and `drawn`.
+ */
+async function switchTo(page: Page, url: string, selector: string, drawn: string | RegExp) {
+  await page.evaluate((u) => {
+    for (const old of document.querySelectorAll('voxstrata-viewer')) {
+      old.shadowRoot?.querySelector('.shell')?.setAttribute('data-old', '1')
+      old.setAttribute('result', u)
+    }
+  }, url)
+  await expect(page.locator(`${selector}:not([data-old])`)).toBeVisible({ timeout: 20_000 })
+  await expect(viewer(page)).toHaveAttribute('data-state', 'ready')
+  await expect(viewer(page)).toHaveAttribute('data-drawn', drawn, { timeout: 20_000 })
+  await expect(viewer(page)).toHaveAttribute('data-busy', 'false')
+}
+
+test('the_flows_start_in_log_unless_the_user_chose', async ({ page }) => {
   await open(page, cube, '&colour=flows', 'geometry:flows')
+  // the flows of the golden span more than a hundredfold, above 0
+  await expect(viewer(page)).toHaveAttribute('data-drawn-scale', 'log')
+  const legend = page.locator('[data-legend="edges"]')
+  await expect(legend.locator('input[name="log"]')).toBeChecked()
+  await legend.locator('input[name="log"]').uncheck()
+  await expect(viewer(page)).toHaveAttribute('data-drawn-scale', 'linear')
+  // the choice is the session's: kept as the view opens again in the page
+  await switchTo(page, cube.replace(/\/$/, ''), '.geometry-view', 'geometry:flows')
+  await expect(viewer(page)).toHaveAttribute('data-drawn-scale', 'linear')
+})
+
+test('the_titles_of_the_legends_stay_on_one_line', async ({ page }) => {
+  await open(page, cube, '&colour=flows&terminals=pressure', 'geometry:flows')
+  const edges = page.locator('[data-legend="edges"] .heading')
+  const points = page.locator('[data-legend="terminals"] .heading')
+  await expect(points).toHaveAttribute('title', 'terminal pressure (mmHg)')
+  await expect(edges).toHaveAttribute('title', 'flows (mL/min)')
+  const height = async (heading: typeof edges) => (await heading.boundingBox())?.height ?? NaN
+  expect(await height(points)).toBe(await height(edges))
+  expect(await height(points)).toBeLessThan(24)
+})
+
+test('all_trees_hidden_leave_the_hull_alone_and_the_legends_say_so', async ({ page }) => {
+  await open(page, cube, '&colour=flows&terminals=pressure', 'geometry:flows')
+  await expect(page.locator('[data-legend="terminals"] .note')).toContainText('Range of the trees')
+  for (const tree of ['A', 'B', 'P', 'V'])
+    await page.locator(`input[name="tree-${tree}"]`).uncheck()
+  await expect.poll(() => param(page, 'trees')).toBe('none')
+  await expect(viewer(page)).toHaveAttribute('data-busy', 'false')
+  await expect(page.locator('[data-legend="edges"]')).toHaveText(/No vessels are shown\./)
+  await expect(page.locator('[data-legend="terminals"]')).toHaveText(/No terminals are shown\./)
+  await expect(page.locator('[data-legend="terminals"] .bar')).toHaveCount(0)
+  await expect(page.locator('.stage-errors')).toHaveCount(0)
+  // a tree shown again: its range
+  await page.locator('input[name="tree-A"]').check()
+  await expect(page.locator('[data-legend="terminals"] .note')).toContainText('Range of the trees')
+})
+
+test('a_terminal_quantity_without_a_value_says_so_and_has_no_colour_bar', async ({ page }) => {
+  // the golden terminals' flow is NaN at every terminal
+  await open(page, cube, '&terminals=flow')
+  const legend = page.locator('[data-legend="terminals"]')
+  await expect(legend).toHaveText(
+    /None of the terminals shown has a value: they are coloured by tree\./,
+  )
+  await expect(legend.locator('.bar')).toHaveCount(0)
+  await expect(page.locator('select[name="terminals"]')).toHaveValue('flow')
+})
+
+test('a_geometry_after_another_keeps_what_it_holds_and_drops_the_rest_with_a_note', async ({
+  page,
+}) => {
+  await open(page, cube, '&colour=flows&terminals=pressure&hull=0&segments=50', 'geometry:flows')
+  // the same store at another address: another opening
+  await switchTo(page, cube.replace(/\/$/, ''), '.geometry-view', 'geometry:flows')
+  await expect(page.locator('select[name="colour"]')).toHaveValue('flows')
+  await expect(page.locator('select[name="terminals"]')).toHaveValue('pressure')
+  await expect(page.locator('input[name="hull"]')).not.toBeChecked()
+  // the budget below the store's 84 segments: lines, said slow as tubes
+  await expect(page.locator('select[name="vessel-style"]')).toHaveValue('lines')
   expect(param(page, 'colour')).toBe('flows')
-  await page.evaluate((url) => {
-    document.querySelector('voxstrata-viewer')?.setAttribute('result', url)
-  }, fem)
-  await expect(page.locator('.viewer')).toHaveAttribute('data-drawn', /^field:/, {
-    timeout: 20_000,
-  })
+  expect(param(page, 'terminals')).toBe('pressure')
+  expect(param(page, 'hull')).toBe('0')
+  expect(param(page, 'segments')).toBe('50')
+  // a geometry without the quantity: by tree, said
+  await switchTo(page, field, '.geometry-view', 'geometry:none')
+  await expect(page.locator('.stage-notices')).toContainText(
+    'The geometry has no quantity flows: it is coloured by tree.',
+  )
+  await expect.poll(() => param(page, 'colour')).toBe('tree')
+})
+
+test('a_result_opened_after_a_geometry_drops_the_geometrys_parameters', async ({ page }) => {
+  await open(
+    page,
+    cube,
+    '&colour=flows&terminals=pressure&hull=0&segments=50&vstyle=lines',
+    'geometry:flows',
+  )
+  for (const name of ['colour', 'terminals', 'hull', 'segments', 'vstyle']) {
+    expect(param(page, name), name).not.toBeNull()
+  }
+  await switchTo(page, fem, '.shell:not(.geometry-view)', /^field:/)
   await expect(page.locator('.geometry-view')).toHaveCount(0)
-  expect(param(page, 'colour')).toBeNull()
+  for (const name of ['colour', 'terminals', 'hull', 'segments', 'vstyle']) {
+    await expect.poll(() => param(page, name), name).toBeNull()
+  }
+})
+
+test('a_geometry_opened_after_a_result_drops_the_results_parameters', async ({ page }) => {
+  await page.goto(`/?result=${encodeURIComponent(fem)}&vars=P&time=0&vstyle=tubes;off`)
+  await expect(viewer(page)).toHaveAttribute('data-drawn', /^field:P@/, { timeout: 20_000 })
+  await expect(viewer(page)).toHaveAttribute('data-busy', 'false')
+  for (const name of ['vars', 'time', 'vstyle']) {
+    expect(param(page, name), name).not.toBeNull()
+  }
+  await switchTo(page, cube, '.geometry-view', 'geometry:tree')
+  for (const name of ['vars', 'time', 'vstyle']) {
+    await expect.poll(() => param(page, name), name).toBeNull()
+  }
+  // the result's vessel style is not the geometry's: its own start, nothing said
+  await expect(page.locator('select[name="vessel-style"]')).toHaveValue('tubes')
+  await expect(page.locator('.stage-notices')).not.toContainText('vessel style')
+  // back to a result: it opens on its defaults, not on the first's
+  await switchTo(page, fem, '.shell:not(.geometry-view)', /^field:/)
+  expect(param(page, 'vars')).toBeNull()
+})
+
+test('a_vessel_style_given_with_a_geometry_is_the_geometrys', async ({ page }) => {
+  await page.goto(`/?result=${encodeURIComponent(fem)}&vstyle=tubes;off`)
+  await expect(viewer(page)).toHaveAttribute('data-drawn', /^field:/, { timeout: 20_000 })
+  await page.evaluate((u) => {
+    const element = document.querySelector('voxstrata-viewer')
+    element?.setAttribute('vstyle', 'lines')
+    element?.setAttribute('result', u)
+  }, cube)
+  await expect(page.locator('.geometry-view')).toBeVisible({ timeout: 20_000 })
+  await expect(viewer(page)).toHaveAttribute('data-busy', 'false')
+  await expect(page.locator('select[name="vessel-style"]')).toHaveValue('lines')
+  await expect(page.locator('.stage-notices')).not.toContainText('vessel style')
 })

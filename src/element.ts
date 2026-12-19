@@ -2,9 +2,9 @@
 // pins="x1,y1;x2,y2" slice="z:150" time="960" view="3d;2d" cam="..." clip="on" side="below">` on a
 // store of the finite elements (result/4), the same on a store of the voxel engine (result/5) with
 // its atlas's budget (`budget="512"`), on a geometry store (geometry/1, `colour="flows"
-// terminals="1" hull="1" segments="200000"`), or, in live mode, `<voxstrata-viewer live="<url>">`, with
-// an open shadow root which holds the shell and its styles: a page embeds the viewer without its
-// styles reaching the page or the page's reaching it (but for the theme tokens, `theme.css`).
+// terminals="1" hull="1" segments="200000"`), or, in live mode, `<voxstrata-viewer live="<url>">`,
+// with an open shadow root which holds the shell and its styles: a page embeds the viewer without
+// its styles reaching the page or the page's reaching it (but for the theme tokens, `theme.css`).
 import { defineCustomElement } from 'vue'
 import App from './App.vue'
 import type { LiveRun } from './live/run'
@@ -104,37 +104,43 @@ export interface VoxstrataViewerHTMLElement extends HTMLElement {
   live?: string
   /** Live mode: the kernel workers at first (a count), else the machine's cores but one. */
   workers?: string
-  /** Live mode: the demo's scene at first, `hcc` (voxel study), `slab3d` or `slab3d150` (a 3D slab); else 2D. */
+  /**
+   * Live mode: the demo's scene at first, `hcc` (voxel study), `slab3d` or `slab3d150` (a 3D slab);
+   * else 2D.
+   */
   scene?: string
   /** Live mode: the current run, as far as a test or a curious reader may see it. */
   readonly liveRun?: LiveRun
 }
 
 /**
- * The class of `<voxstrata-viewer>`. Attributes: `result`, `store` (a server's root: its stores
- * and runs; or one of its stores), `budget`, `slide`, `vars`, `pins`, `slice`, `time`, `view`,
- * `mode`, `cam`, `clip`, `side`, `iso`, `trees`, `vop`, `wtrees`, `plines`, `arrows`, `aop`,
- * `vectors`, `edges`, `tags`, `flines`, `vstyle`, `vcolour`, `colour`, `terminals`, `hull`,
- * `segments`, `theme` and `autoplay`; `live`, `workers` and `scene` for live mode. It dispatches
- * `open`, with the URL in `detail[0]`, when a store is opened from the viewer's own form, `vars`,
- * with the variables as `vars` takes them in `detail[0]`, when the user changes them, `pins`, with
- * the points as `pins` takes them, when the user pins or removes one, `slice`, with the slice as
+ * The class of `<voxstrata-viewer>`. Attributes: `result`, `store` (a server's root: its stores and
+ * runs; or one of its stores), `budget`, `slide`, `vars`, `pins`, `slice`, `time`, `view`, `mode`,
+ * `cam`, `clip`, `side`, `iso`, `trees`, `vop`, `wtrees`, `plines`, `arrows`, `aop`, `vectors`,
+ * `edges`, `tags`, `flines`, `vstyle`, `vcolour`, `colour`, `terminals`, `hull`, `segments`,
+ * `theme` and `autoplay`; `live`, `workers` and `scene` for live mode. It dispatches `open`, with
+ * the URL in `detail[0]`, when a store is opened from the viewer's own form, `vars`, with the
+ * variables as `vars` takes them in `detail[0]`, when the user changes them, `pins`, with the
+ * points as `pins` takes them, when the user pins or removes one, `slice`, with the slice as
  * `slice` takes it, when the user moves the slice of a 3D result, `time`, with the time as `time`
  * takes it, when the user moves the time or pauses, `view`, `mode`, `cam`, `clip`, `side` and
  * `iso`, as those take them, when the user chooses the view, the mode, the clip or its side, moves
- * the camera of the 3D view (`cam` empty: the default view) or sets its iso levels (`iso` also
- * when the mode opening again sets them to the default, and empty when another store forgets
- * them, as `cam`), `trees`, `vop` and `wtrees`, as those take them, when the user chooses the
- * vessel trees shown, their opacity or the whole trees, `plines`, `arrows`, `aop` and `vectors`,
- * as those take them, when the user switches the pressure lines or the flow arrows, sets the
- * arrows' opacity or chooses the vectors, `flines`, `vstyle` and `vcolour`, `edges` and `tags`, as
- * those take them, when the user switches a panel's flow lines, edges or tag outlines or chooses
- * how it draws its vessels, `colour`, `terminals` and `hull`, as those take them, when the user
- * chooses a geometry's colour, its terminals or its hull (`colour` and `terminals` empty when
- * another store forgets them, as `cam`), and in live mode `scene`, with the scene as `scene` takes
- * it, when the user chooses another. The settings of a panel take one value for every panel
- * (`view="3d"`) or one per panel, in their order, `;` between them (`view="3d;2d"`), an empty
- * entry the default.
+ * the camera of the 3D view (`cam` empty: the default view) or sets its iso levels (`iso` also when
+ * the mode opening again sets them to the default, and empty when another store forgets them, as
+ * `cam`), `trees`, `vop` and `wtrees`, as those take them, when the user chooses the vessel trees
+ * shown, their opacity or the whole trees, `plines`, `arrows`, `aop` and `vectors`, as those take
+ * them, when the user switches the pressure lines or the flow arrows, sets the arrows' opacity or
+ * chooses the vectors, `flines`, `vstyle` and `vcolour`, `edges` and `tags`, as those take them,
+ * when the user switches a panel's flow lines, edges or tag outlines or chooses how it draws its
+ * vessels, `colour`, `terminals` and `hull`, as those take them, when the user chooses a geometry's
+ * colour, its terminals or its hull, and in live mode `scene`, with the scene as `scene` takes it,
+ * when the user chooses another. The settings of a panel take one value for every panel
+ * (`view="3d"`) or one per panel, in their order, `;` between them (`view="3d;2d"`), an empty entry
+ * the default. What one kind of store reads alone is dropped as a store of the other kind opens,
+ * each with an empty `detail[0]`: a result's `vars`, `pins`, `slice`, `time`, `view`, `mode`,
+ * `clip`, `side`, `iso`, `tags`, `plines`, `arrows`, `aop`, `vectors`, `vop`, `wtrees`, `edges`,
+ * `flines` and `vcolour` as a geometry opens, a geometry's `colour`, `terminals`, `hull` and
+ * `segments` as a result opens, and the `vstyle` of either (unless given with the store).
  */
 export const VoxstrataViewerElement = build()
 

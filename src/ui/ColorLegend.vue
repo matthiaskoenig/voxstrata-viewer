@@ -13,7 +13,8 @@
   colour of the auto range; entered, a value which stays; emptied, off), in fixed point. For cell
   values drawn as iso-surfaces or as the volume (`averaged`), that they are of their average at
   the vertices. A voxel store's image (`info` given) has an `i` beside its name, which opens its
-  description (ImageInfo.vue); another variable says what it is under its name (`hint`).
+  description (ImageInfo.vue); another variable says what it is under its name (`hint`). Its title
+  wraps, or (`oneLine`) stays on one line, cut short with an ellipsis, whole in its tooltip.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -62,9 +63,18 @@ const props = defineProps<{
    * image of a voxel store.
    */
   info?: ImageDescription | null | undefined
+  /**
+   * The title on one line, cut short with an ellipsis where it is too long, whole in its tooltip;
+   * else it wraps.
+   */
+  oneLine?: boolean | undefined
 }>()
 
 const modes = computed(() => (props.steady ? STEADY_RANGE_MODES : RANGE_MODES))
+/** The title whole: the name and its unit. */
+const wholeTitle = computed(() =>
+  props.units ? `${props.label} (${displayUnits(props.units)})` : props.label,
+)
 
 const emit = defineEmits<{
   /** The user entered or emptied iso level `k` (from 0). */
@@ -307,8 +317,8 @@ function commit(): void {
   >
     <div class="legend-head">
       <!-- the `i` right after the name, on its last line where it wraps -->
-      <div class="title">
-        <h2 class="heading">
+      <div class="title" :class="{ 'one-line': oneLine }">
+        <h2 class="heading" :title="oneLine ? wholeTitle : undefined">
           {{ label }}<span v-if="units" class="units"> ({{ displayUnits(units) }})</span>
         </h2>
         <ImageInfo v-if="info !== undefined" :name="label" :info="info ?? undefined" />
@@ -473,6 +483,14 @@ function commit(): void {
   display: inline;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+/* one line: the name and its unit cut short, whole in the tooltip */
+.title.one-line .heading {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .title :deep(.info-button) {

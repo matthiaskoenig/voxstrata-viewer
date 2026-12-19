@@ -18,7 +18,8 @@
 // `?colour=flows`, terminals `?terminals=0`, hull `?hull=0` and segment budget `?segments=`. A
 // store opened from the viewer's form, the variables chosen, the points pinned, the slice, the
 // time, the 3D view, the perfusion drawn, a geometry's colour, terminals and hull, and the live
-// page's scene go into the URL, so that a reload or a link shows them again.
+// page's scene go into the URL, so that a reload or a link shows them again; what one kind of
+// store reads alone (a result's `vars`, a geometry's `colour`) leaves it as the other kind opens.
 import { register, VIEWER_TAG } from './element'
 import { takeFragmentToken } from './source/token'
 
@@ -165,6 +166,7 @@ for (const name of [
   'colour',
   'terminals',
   'hull',
+  'segments',
 ] as const) {
   viewer.addEventListener(name, (event) => {
     remember(name, (event as CustomEvent<[string]>).detail[0])

@@ -71,7 +71,9 @@ export interface RunControl {
 }
 
 export interface ServeOptions {
-  /** The token every request carries; `null` for none (`--no-token`); else one made at the start. */
+  /**
+   * The token every request carries; `null` for none (`--no-token`); else one made at the start.
+   */
   token?: string | null
   /** The origins of pages allowed to read the server (`--cors`). */
   cors?: string[]
@@ -901,7 +903,9 @@ export async function startReplay(options: ReplayOptions): Promise<Replay> {
       return { status: 202, body: { ...run, type: 'run' } }
     },
   }
-  /** Writes the output times of `r`, one every `stepMs` from now, on a clock that does not drift. */
+  /**
+   * Writes the output times of `r`, one every `stepMs` from now, on a clock that does not drift.
+   */
   const schedule = (r: Replayed): void => {
     const start = Date.now()
     let k = 0

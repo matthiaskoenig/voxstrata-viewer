@@ -54,7 +54,9 @@ function styleParam(start: GeometryStyle): ViewParam<GeometryStyle> {
       if (style) return { value: style, note: '' }
       return {
         value: start,
-        note: `The vessel style ${text} is none of tubes, lines and off: the trees are drawn as ${start}.`,
+        note:
+          `The vessel style ${text} is none of tubes, lines and off: ` +
+          `the trees are drawn as ${start}.`,
       }
     },
     format: (style) => style,
@@ -188,21 +190,37 @@ export function geometryView(
   }
 }
 
-/** How a quantity's colours span its values: the range auto or fixed, the scale asked for. */
+/**
+ * How a quantity's colours span its values: the range auto or fixed, the scale the user asked for
+ * (none: as `startsLog` starts it).
+ */
 export interface ScaleChoice {
   rangeMode: RangeMode
   fixed: [number, number]
-  log: boolean
+  log?: boolean | undefined
+}
+
+/** The span of values (the largest over the least) above which a scale starts log. */
+export const LOG_START_SPAN = 100
+
+/**
+ * Whether the colours of values of the range `auto` (of the trees shown) start in log: where all
+ * are above 0 and the largest is more than `LOG_START_SPAN` times the least (the flows of a tree,
+ * over decades from its root to its terminals; its radii).
+ */
+export function startsLog(auto: readonly [number, number] | undefined): boolean {
+  return auto !== undefined && auto[0] > 0 && auto[1] / auto[0] > LOG_START_SPAN
 }
 
 const NONE = new Float64Array(0)
 
 /**
  * The colour range of `values` (one per edge or terminal, each of the tree `tree` of `trees`) as
- * `choice` makes it: auto, over the values of the trees `shown`, or fixed; in log where asked for
- * and the range has a low end above 0 (from 0 or below, from the least value above 0), as a
- * result's legend makes it (range.ts). With whether it is drawn in log, and what the legend says
- * of it.
+ * `choice` makes it: auto, over the values of the trees `shown`, or fixed (where both its ends are
+ * numbers; else auto); in log where asked for (where not, as `startsLog` starts it) and the range
+ * has a low end above 0 (from 0 or below, from the least value above 0), as a result's legend
+ * makes it (range.ts). With the log asked for (`asked`), whether it is drawn in log, the auto range
+ * (none: no value of the trees shown has a place on the map) and what the legend says of it.
  */
 export function colourRange(
   values: Float64Array,
@@ -210,47 +228,49 @@ export function colourRange(
   trees: readonly string[],
   shown: readonly string[],
   choice: ScaleChoice,
-): { range: [number, number]; log: boolean; note: string } {
+): {
+  range: [number, number]
+  asked: boolean
+  log: boolean
+  auto: [number, number] | undefined
+  note: string
+} {
   // the pieces' trees alone, which is all of them the range reads
   const pieces: Vessels = { start: NONE, end: NONE, radius: NONE, tree, trees: [...trees] }
   const auto = autoRange(values, pieces, shown, false)
   const least = autoRange(values, pieces, shown, true)?.[0]
+  const fixed = choice.rangeMode === 'fixed' && choice.fixed.every(Number.isFinite)
   const linear = resolveRange({
-    mode: choice.rangeMode,
+    mode: fixed ? 'fixed' : 'all',
     frame: auto,
     all: auto,
     fixed: choice.fixed,
   })
+  const asked = choice.log ?? startsLog(auto)
   const scale = logRange(linear, least)
-  const range = choice.log ? scale.range : linear
-  const made = choice.rangeMode === 'fixed' ? 'Fixed range' : 'Range of the trees shown'
-  const said = scaleNote(scale, choice.log, 'the least value above 0')
+  const range = asked ? scale.range : linear
+  const made = fixed ? 'Fixed range' : 'Range of the trees shown'
+  const said = scaleNote(scale, asked, 'the least value above 0')
   return {
     range,
-    log: scaleOf(range, choice.log) === 'log',
+    asked,
+    log: scaleOf(range, asked) === 'log',
+    auto,
     note: said ? `${made}, ${said}` : made,
   }
 }
 
 /**
- * The terminals at `position` (`[P, 3]`) of the trees `shown`, each of the tree `tree` of `trees`
- * in its colour of `colours`: the arrays themselves where every tree is shown.
+ * How many of the items of the trees `tree` (each one's index in `trees`) are of the trees `shown`;
+ * an item of no tree of the list (an index past it) is.
  */
-export function shownTerminals(
-  position: Float64Array,
+export function shownCount(
   tree: Uint32Array,
-  colours: Uint32Array,
   trees: readonly string[],
   shown: readonly string[],
-): { position: Float64Array; colours: Uint32Array } {
-  if (trees.every((name) => shown.includes(name))) return { position, colours }
+): number {
   const on = trees.map((name) => shown.includes(name))
-  const kept: number[] = []
-  for (let p = 0; p < tree.length; p++) if (on[tree[p] ?? 0]) kept.push(p)
-  const out = { position: new Float64Array(3 * kept.length), colours: new Uint32Array(kept.length) }
-  for (const [k, p] of kept.entries()) {
-    out.position.set(position.subarray(3 * p, 3 * p + 3), 3 * k)
-    out.colours[k] = colours[p] ?? 0
-  }
-  return out
+  let n = 0
+  for (const t of tree) if (on[t] ?? true) n++
+  return n
 }

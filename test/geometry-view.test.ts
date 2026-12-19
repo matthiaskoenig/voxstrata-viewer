@@ -9,7 +9,9 @@ import {
   parseSegments,
   parseTerminals,
   SEGMENT_BUDGET,
-  shownTerminals,
+  shownCount,
+  startsLog,
+  LOG_START_SPAN,
   startStyle,
   tubesNote,
   type GeometryParam,
@@ -174,7 +176,9 @@ describe('the colours of a quantity', () => {
   test('auto: the range of the trees shown', () => {
     expect(colourRange(values, tree, trees, trees, auto)).toEqual({
       range: [-1, 100],
+      asked: false,
       log: false,
+      auto: [-1, 100],
       note: 'Range of the trees shown',
     })
     expect(colourRange(values, tree, trees, ['A'], auto).range).toEqual([-1, 4])
@@ -183,7 +187,9 @@ describe('the colours of a quantity', () => {
   test('log: from the least value above 0 of the trees shown', () => {
     expect(colourRange(values, tree, trees, trees, { ...auto, log: true })).toEqual({
       range: [4, 100],
+      asked: true,
       log: true,
+      auto: [-1, 100],
       note: 'Range of the trees shown, log from the least value above 0',
     })
   })
@@ -194,7 +200,12 @@ describe('the colours of a quantity', () => {
       rangeMode: 'fixed',
       fixed: [0, 10],
     })
-    expect(fixed).toEqual({ range: [0, 10], log: false, note: 'Fixed range' })
+    expect(fixed).toMatchObject({ range: [0, 10], log: false, note: 'Fixed range' })
+  })
+
+  test('fixed without its ends (a session of another store): auto, and said so', () => {
+    const made = colourRange(values, tree, trees, trees, { ...auto, rangeMode: 'fixed' })
+    expect(made).toMatchObject({ range: [-1, 100], note: 'Range of the trees shown' })
   })
 
   test('none on the map: 0 to 1', () => {
@@ -204,21 +215,63 @@ describe('the colours of a quantity', () => {
   })
 })
 
-describe('the terminals of the trees shown', () => {
-  const position = Float64Array.from([0, 0, 0, 1, 1, 1, 2, 2, 2])
-  const tree = Uint32Array.from([0, 1, 0])
-  const colours = Uint32Array.from([10, 20, 30])
+describe('the scale a quantity starts in', () => {
+  const tree = Uint32Array.from([0, 0, 1, 1])
+  const trees = ['A', 'V']
+  const start = { rangeMode: 'all' as const, fixed: [NaN, NaN] as [number, number] }
 
-  test('every tree: the arrays themselves', () => {
-    const all = shownTerminals(position, tree, colours, ['A', 'V'], ['A', 'V'])
-    expect(all.position).toBe(position)
-    expect(all.colours).toBe(colours)
+  test('log: all above 0, spanning more than a hundredfold', () => {
+    expect(LOG_START_SPAN).toBe(100)
+    expect(startsLog([1, 100.5])).toBe(true)
+    // the flows of the cube sets (mL/min) and their radii (um)
+    expect(startsLog([1.3e-4, 1350])).toBe(true)
+    expect(startsLog([31, 4030])).toBe(true)
   })
 
-  test('a tree hidden: its terminals left out', () => {
-    const some = shownTerminals(position, tree, colours, ['A', 'V'], ['A'])
-    expect(Array.from(some.position)).toEqual([0, 0, 0, 2, 2, 2])
-    expect(Array.from(some.colours)).toEqual([10, 30])
-    expect(shownTerminals(position, tree, colours, ['A', 'V'], []).colours).toHaveLength(0)
+  test('linear: a hundredfold or less, a value at or below 0, or none', () => {
+    expect(startsLog([1, 100])).toBe(false)
+    expect(startsLog([0, 1e6])).toBe(false)
+    expect(startsLog([-1, 1e6])).toBe(false)
+    expect(startsLog(undefined)).toBe(false)
+  })
+
+  test('of the trees shown, unless the user chose', () => {
+    // A's flows span 1e4, V's 2
+    const flows = Float64Array.from([0.1, 1000, 2, 4])
+    const all = colourRange(flows, tree, trees, trees, start)
+    expect(all).toMatchObject({
+      range: [0.1, 1000],
+      asked: true,
+      log: true,
+      note: 'Range of the trees shown, log',
+    })
+    expect(colourRange(flows, tree, trees, ['V'], start)).toMatchObject({
+      asked: false,
+      log: false,
+    })
+    expect(colourRange(flows, tree, trees, trees, { ...start, log: false })).toMatchObject({
+      range: [0.1, 1000],
+      asked: false,
+      log: false,
+    })
+    expect(colourRange(flows, tree, trees, ['V'], { ...start, log: true })).toMatchObject({
+      asked: true,
+      log: true,
+    })
+  })
+
+  test('a value at 0 of the trees shown: linear', () => {
+    const flows = Float64Array.from([0, 1000, 2, 4])
+    expect(colourRange(flows, tree, trees, trees, start)).toMatchObject({ log: false })
+  })
+})
+
+describe('the items of the trees shown', () => {
+  const tree = Uint32Array.from([0, 1, 0, 7])
+
+  test('counted by their trees; one of no tree of the list, whatever the trees', () => {
+    expect(shownCount(tree, ['A', 'V'], ['A', 'V'])).toBe(4)
+    expect(shownCount(tree, ['A', 'V'], ['A'])).toBe(3)
+    expect(shownCount(tree, ['A', 'V'], [])).toBe(1)
   })
 })

@@ -5,7 +5,10 @@
   slow), coloured by tree or by a quantity of their edges (`colour`) through the colour map of its
   legend (ColorLegend.vue, in the units the viewer shows: source/units.ts), the trees shown
   (`trees`), the terminals by tree, off, or by a quantity of theirs with a legend of its own
-  (`terminals`; those of the trees shown), and the hull they fill outlined (`hull`). The orbit
+  (`terminals`; those of the trees shown), and the hull they fill outlined (`hull`). A colour
+  scale starts log where the values of the trees shown are all above 0 and span more than a
+  hundredfold (`startsLog`), unless the user chose; a legend with nothing of its quantity drawn
+  (its trees hidden, or no value of theirs) says so, and a legend's title stays on one line. The orbit
   camera (`cam`) starts framed on the hull, else on the store's box; the pointer and the keys move
   it as in the 3D view of a result (a drag turns, a right drag or Shift and a drag pans, the wheel
   or a pinch zooms, a double click or a double tap resets; the arrows, + and -, Home and 0). A
@@ -43,12 +46,12 @@ import {
   formatTerminals,
   geometryView,
   quantityText,
-  shownTerminals,
+  shownCount,
   type GeometryParam,
   type TerminalShow,
 } from './geometry-view'
 import { OrbitLink } from './orbit-link'
-import type { RangeMode } from './range'
+import { round3, type RangeMode } from './range'
 import { useSession } from './session'
 import { throttle } from './throttle'
 import type { ViewerStatus } from './types'
@@ -128,8 +131,10 @@ const {
 interface Scale {
   colormap: ColormapName
   rangeMode: RangeMode
+  /** The ends of a fixed range: not numbers, of the auto range once the values are read. */
   fixed: [number, number]
-  log: boolean
+  /** Log (true) or linear, as the user chose; undefined: as the values start it (`startsLog`). */
+  log: boolean | undefined
 }
 const session = useSession()
 const sessionKey = (key: string) => `geometry:${key}`
@@ -143,7 +148,7 @@ const scales = reactive<Record<string, Scale>>(
         // a geometry has no times: its range is auto (of the trees shown) or fixed
         rangeMode: kept?.rangeMode === 'fixed' ? 'fixed' : 'all',
         fixed: [NaN, NaN],
-        log: kept?.log ?? false,
+        log: kept?.log,
       }
       return [q.key, scale]
     }),
@@ -153,7 +158,11 @@ watch(
   scales,
   (now) => {
     for (const [key, s] of Object.entries(now)) {
-      session.scales[sessionKey(key)] = { colormap: s.colormap, rangeMode: s.rangeMode, log: s.log }
+      session.scales[sessionKey(key)] = {
+        colormap: s.colormap,
+        rangeMode: s.rangeMode,
+        ...(s.log === undefined ? {} : { log: s.log }),
+      }
     }
   },
   { deep: true },
@@ -171,6 +180,13 @@ const reading = new Set<string>()
 /** The quantities whose values could not be read: not read again, not waited for. */
 const failed = shallowRef(new Set<string>())
 const stop = new AbortController()
+/** What went wrong in reading the values, said over the picture. */
+const stageErrors = ref<string[]>([])
+
+/** The trees of the items of `key`: of the edges, or of the terminals. */
+function treeOf(key: string): Uint32Array | undefined {
+  return source.quantities.some((q) => q.key === key) ? vessels?.tree : terminalSet?.tree
+}
 
 /** Reads the values of `key`, once. */
 function read(key: string): void {
@@ -183,6 +199,14 @@ function read(key: string): void {
     .then((stored) => {
       if (stop.signal.aborted) return
       const shown = scale === 1 ? stored : stored.map((v) => v * scale)
+      // fixed in the session, without ends: from the range of the trees shown, as a result's
+      // variable fixed in another store starts fixed at the range of its first frame
+      const s = scales[key]
+      const tree = treeOf(key)
+      if (s?.rangeMode === 'fixed' && !s.fixed.every(Number.isFinite) && tree) {
+        const auto = colourRange(shown, tree, treeNames, treesShown.value, { ...s, log: false })
+        s.fixed = [round3(auto.range[0]), round3(auto.range[1])]
+      }
       values.value = new Map([...values.value, [key, shown]])
     })
     .catch((error: unknown) => {
@@ -213,8 +237,13 @@ watch(
   { immediate: true },
 )
 
-/** A legend of a quantity: its values, range, scale and how the range is made. */
-function legendOf(key: string | undefined, tree: Uint32Array | undefined) {
+/**
+ * A legend of a quantity of the items (`what`, plural) of the trees `tree`: its values, range,
+ * scale (the log asked for, `asked`, and drawn, `log`), how the range is made, and why it has no
+ * colour bar (`none`: no item of the trees shown is drawn, or none of them has a value; empty: it
+ * has one).
+ */
+function legendOf(key: string | undefined, tree: Uint32Array | undefined, what: string) {
   if (key === undefined || !tree) return undefined
   const q = byKey.get(key)
   const v = values.value.get(key)
@@ -227,13 +256,36 @@ function legendOf(key: string | undefined, tree: Uint32Array | undefined) {
     scale,
     values: v,
     range: made?.range ?? ([0, 1] as [number, number]),
+    asked: made?.asked ?? scale.log ?? false,
     log: made?.log ?? false,
     note: made?.note ?? 'Reading…',
     units: unitOf(q).unit,
+    none:
+      shownCount(tree, treeNames, treesShown.value) === 0
+        ? `No ${what} are shown.`
+        : made && !made.auto
+          ? `None of the ${what} shown has a value: they are coloured by tree.`
+          : '',
   }
 }
-const edgeLegend = computed(() => legendOf(edgeKey.value, vessels?.tree))
-const pointLegend = computed(() => legendOf(pointKey.value, terminalSet?.tree))
+const edgeLegend = computed(() => legendOf(edgeKey.value, vessels?.tree, 'vessels'))
+const pointLegend = computed(() => legendOf(pointKey.value, terminalSet?.tree, 'terminals'))
+/** The scale of the quantity `key` asked for by the user: log (`on`) or linear. */
+function askLog(key: string | undefined, on: boolean): void {
+  const scale = key === undefined ? undefined : scales[key]
+  if (scale) scale.log = on
+}
+/** A legend's title with its unit, whole (its tooltip, where it is cut short). */
+function titleOf(title: string, units: string): string {
+  return units ? `${title} (${displayUnits(units)})` : title
+}
+/** The title of a legend: the quantity as the address names it, for the terminals said so. */
+const edgeTitle = computed(() =>
+  edgeLegend.value ? quantityText(edgeLegend.value.key, source.quantities) : '',
+)
+const pointTitle = computed(() =>
+  pointLegend.value ? `terminal ${quantityText(pointLegend.value.key, pointQuantities)}` : '',
+)
 
 // --- the controls -------------------------------------------------------------------------------
 
@@ -311,7 +363,6 @@ const hasSide = computed(
 
 /** What the view says over the picture: the address's notes. */
 const stageNotices = computed(() => Object.values(notes.value).filter(Boolean))
-const stageErrors = ref<string[]>([])
 
 // --- the camera ---------------------------------------------------------------------------------
 
@@ -421,28 +472,20 @@ const edgeColoursShown = computed(() => {
   if (!vessels || !legend?.values) return undefined
   return edgeColours(vessels, legend.values, legend.range, legend.log, legend.scale.colormap)
 })
-/** The terminals drawn and their colours: those of the trees shown. */
-const terminalsShown = computed(() => {
+/** The colours of the terminals drawn (the renderer draws those of the trees shown). */
+const terminalColours = computed(() => {
   if (!terminalSet || terminalShow.value.by === 'off') return undefined
   const legend = pointLegend.value
-  const colours =
-    terminalShow.value.by === 'quantity' && legend?.values
-      ? pointColours(
-          terminalSet.tree,
-          treeNames,
-          legend.values,
-          legend.range,
-          legend.log,
-          legend.scale.colormap,
-        )
-      : pointColours(terminalSet.tree, treeNames, undefined, [0, 1], false, 'viridis')
-  return shownTerminals(
-    terminalSet.position,
-    terminalSet.tree,
-    colours,
-    treeNames,
-    treesShown.value,
-  )
+  return terminalShow.value.by === 'quantity' && legend?.values
+    ? pointColours(
+        terminalSet.tree,
+        treeNames,
+        legend.values,
+        legend.range,
+        legend.log,
+        legend.scale.colormap,
+      )
+    : pointColours(terminalSet.tree, treeNames, undefined, [0, 1], false, 'viridis')
 })
 
 /**
@@ -478,8 +521,8 @@ function frame(): void {
   r.setVessels(vessels, edgeColoursShown.value)
   r.setStyle(styleShown.value)
   r.setTrees(treesShown.value)
-  const t = terminalsShown.value
-  r.setTerminals(t?.position, t?.colours)
+  const colours = terminalColours.value
+  r.setTerminals(colours && terminalSet?.position, colours, terminalSet?.tree)
   r.setHull(hullShown.value ? source.hull : undefined)
   const mine = ++asked
   const status: ViewerStatus = { ...wanted.value, drawnSlice: '', busy: loading.value, written: 0 }
@@ -494,7 +537,7 @@ function frame(): void {
     })
 }
 watch(
-  [edgeColoursShown, terminalsShown, styleShown, treesShown, hullShown, wanted, loading],
+  [edgeColoursShown, terminalColours, styleShown, treesShown, hullShown, wanted, loading],
   () => {
     frame()
   },
@@ -773,19 +816,32 @@ const description = computed(() => {
     </div>
     <aside v-if="hasSide" class="side">
       <div class="legends">
-        <ColorLegend
-          v-if="edgeLegend"
-          v-model:colormap="edgeLegend.scale.colormap"
-          v-model:range-mode="edgeLegend.scale.rangeMode"
-          v-model:fixed="edgeLegend.scale.fixed"
-          v-model:log="edgeLegend.scale.log"
-          data-legend="edges"
-          :range="edgeLegend.range"
-          :label="quantityText(edgeLegend.key, source.quantities)"
-          :units="edgeLegend.units"
-          :note="edgeLegend.note"
-          :steady="true"
-        />
+        <template v-if="edgeLegend">
+          <ColorLegend
+            v-if="!edgeLegend.none"
+            v-model:colormap="edgeLegend.scale.colormap"
+            v-model:range-mode="edgeLegend.scale.rangeMode"
+            v-model:fixed="edgeLegend.scale.fixed"
+            data-legend="edges"
+            :log="edgeLegend.asked"
+            :range="edgeLegend.range"
+            :label="edgeTitle"
+            :units="edgeLegend.units"
+            :note="edgeLegend.note"
+            :steady="true"
+            :one-line="true"
+            @update:log="(on: boolean) => askLog(edgeKey, on)"
+          />
+          <section v-else class="legend-none" data-legend="edges">
+            <h2 class="heading" :title="titleOf(edgeTitle, edgeLegend.units)">
+              {{ edgeTitle
+              }}<span v-if="edgeLegend.units" class="units">
+                ({{ displayUnits(edgeLegend.units) }})</span
+              >
+            </h2>
+            <p class="note">{{ edgeLegend.none }}</p>
+          </section>
+        </template>
         <section v-else-if="treeChoices.length" class="tree-legend" data-legend="trees">
           <h2 class="heading">Coloured by tree</h2>
           <ul class="tree-list">
@@ -795,19 +851,32 @@ const description = computed(() => {
             </li>
           </ul>
         </section>
-        <ColorLegend
-          v-if="pointLegend"
-          v-model:colormap="pointLegend.scale.colormap"
-          v-model:range-mode="pointLegend.scale.rangeMode"
-          v-model:fixed="pointLegend.scale.fixed"
-          v-model:log="pointLegend.scale.log"
-          data-legend="terminals"
-          :range="pointLegend.range"
-          :label="`terminal ${quantityText(pointLegend.key, pointQuantities)}`"
-          :units="pointLegend.units"
-          :note="pointLegend.note"
-          :steady="true"
-        />
+        <template v-if="pointLegend">
+          <ColorLegend
+            v-if="!pointLegend.none"
+            v-model:colormap="pointLegend.scale.colormap"
+            v-model:range-mode="pointLegend.scale.rangeMode"
+            v-model:fixed="pointLegend.scale.fixed"
+            data-legend="terminals"
+            :log="pointLegend.asked"
+            :range="pointLegend.range"
+            :label="pointTitle"
+            :units="pointLegend.units"
+            :note="pointLegend.note"
+            :steady="true"
+            :one-line="true"
+            @update:log="(on: boolean) => askLog(pointKey, on)"
+          />
+          <section v-else class="legend-none" data-legend="terminals">
+            <h2 class="heading" :title="titleOf(pointTitle, pointLegend.units)">
+              {{ pointTitle
+              }}<span v-if="pointLegend.units" class="units">
+                ({{ displayUnits(pointLegend.units) }})</span
+              >
+            </h2>
+            <p class="note">{{ pointLegend.none }}</p>
+          </section>
+        </template>
       </div>
     </aside>
   </div>
@@ -1023,6 +1092,31 @@ canvas:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* a quantity's legend while nothing of it is drawn: its title, and that */
+.legend-none {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.legend-none .heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend-none .units {
+  color: var(--_fg-soft);
+  font-weight: 400;
+}
+
+.legend-none .note {
+  margin: 0;
+  color: var(--_fg-soft);
+  font-size: var(--_font-size-small);
 }
 
 .tree-legend {

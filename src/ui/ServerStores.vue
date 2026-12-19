@@ -1,12 +1,13 @@
 <!--
   The stores and runs of a server (`voxstrata serve`, docs/serve.md), as the page `?store=<server
   root>` shows them: each store with its kind and the output times written (a geometry/1 store,
-  vessel trees, has none), a link that opens it in the viewer, and the server's runs with their state, a run going stopped by its button. Where the
-  server starts runs, "New run" opens a dialog of the request (`RunRequest`: the study and the
-  output directory, relative to the served directory, and optionally the engine, the voxel edge
-  with the voxel engine, and the threads); Enter starts the run and Escape closes the dialog, and
-  what the server refuses shows under the form. The list follows `/api/events` (server.ts
-  `watchServer`), so stores and runs change as the server says.
+  vessel trees, has none), a link that opens it in the viewer, and the server's runs with their
+  state, a run going stopped by its button. Where the server starts runs, "New run" opens a dialog
+  of the request (`RunRequest`: the study and the output directory, relative to the served
+  directory, and optionally the engine, the voxel edge with the voxel engine, and the threads);
+  Enter starts the run and Escape closes the dialog, and what the server refuses shows under the
+  form. The list follows `/api/events` (server.ts `watchServer`), so stores and runs change as the
+  server says.
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
