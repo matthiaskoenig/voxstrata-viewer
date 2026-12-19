@@ -274,3 +274,19 @@ export function shownCount(
   for (const t of tree) if (on[t] ?? true) n++
   return n
 }
+
+/**
+ * Why the legend of a quantity of the items `what` (plural) has no colour bar: none of them is of
+ * the trees shown (`shown` of them are), or none of those has a value with a place on the map
+ * (`made`, `colourRange`'s, without an auto range; none: the values are being read); empty: it
+ * has one.
+ */
+export function withoutBar(
+  what: string,
+  shown: number,
+  made: { auto: [number, number] | undefined } | undefined,
+): string {
+  if (shown === 0) return `No ${what} are shown.`
+  if (made && !made.auto) return `None of the ${what} shown has a value: they are coloured by tree.`
+  return ''
+}

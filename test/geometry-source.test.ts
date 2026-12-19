@@ -172,15 +172,21 @@ describe('the geometry source of the golden store', () => {
     expect(labels.length).toBe(44)
     expect([...terminals.tree].map((t) => source.vessels?.trees[t])).toEqual(labels)
     expect(new Set(terminals.tree)).toEqual(new Set([0, 1, 2, 3]))
+    // the design flows of the terminals, finite at each
     expect(terminals.quantities).toContainEqual({
-      key: 'points/flow',
-      name: 'flow',
+      key: 'points/flow_scaled',
+      name: 'flow_scaled',
       on: 'points',
       unit: 'um^3/s',
     })
-    expect([...(await source.values('points/flow'))]).toEqual([
-      ...(await golden('points/trees.terminals/flow')),
-    ])
+    expect(terminals.quantities.map((q) => q.name)).not.toContain('flow')
+    const flows = await source.values('points/flow_scaled')
+    expect([...flows]).toEqual([...(await golden('points/trees.terminals/flow_scaled'))])
+    // finite at the terminals of A, P and V; the biliary tree's carry none (NaN)
+    const biliary = source.vessels?.trees.indexOf('B')
+    for (const [k, t] of terminals.tree.entries()) {
+      expect(Number.isFinite(flows[k]), `terminal ${String(k)}`).toBe(t !== biliary)
+    }
   })
 
   test('a_quantity_is_read_once_and_an_unknown_one_is_refused', async () => {

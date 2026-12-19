@@ -11,6 +11,7 @@ import {
   SEGMENT_BUDGET,
   shownCount,
   startsLog,
+  withoutBar,
   LOG_START_SPAN,
   startStyle,
   tubesNote,
@@ -273,5 +274,31 @@ describe('the items of the trees shown', () => {
     expect(shownCount(tree, ['A', 'V'], ['A', 'V'])).toBe(4)
     expect(shownCount(tree, ['A', 'V'], ['A'])).toBe(3)
     expect(shownCount(tree, ['A', 'V'], [])).toBe(1)
+  })
+})
+
+describe('a legend without a colour bar', () => {
+  const tree = Uint32Array.from([0, 0, 1])
+  const trees = ['A', 'V']
+  const start = { rangeMode: 'all' as const, fixed: [NaN, NaN] as [number, number] }
+
+  test('a quantity of no value (NaN at every terminal): said, coloured by tree', () => {
+    const made = colourRange(Float64Array.from([NaN, NaN, NaN]), tree, trees, trees, start)
+    expect(withoutBar('terminals', shownCount(tree, trees, trees), made)).toBe(
+      'None of the terminals shown has a value: they are coloured by tree.',
+    )
+  })
+
+  test('no value of the trees shown, while another tree has', () => {
+    const values = Float64Array.from([NaN, NaN, 5])
+    expect(withoutBar('terminals', 2, colourRange(values, tree, trees, ['A'], start))).not.toBe('')
+    expect(withoutBar('terminals', 1, colourRange(values, tree, trees, ['V'], start))).toBe('')
+  })
+
+  test('no item of the trees shown; the values being read; a bar', () => {
+    expect(withoutBar('vessels', 0, undefined)).toBe('No vessels are shown.')
+    expect(withoutBar('terminals', 3, undefined)).toBe('')
+    const made = colourRange(Float64Array.from([1, 2, 3]), tree, trees, trees, start)
+    expect(withoutBar('terminals', 3, made)).toBe('')
   })
 })

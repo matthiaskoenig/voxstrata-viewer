@@ -4,11 +4,12 @@
 // their edges, which the colour bar shows in the units of the viewer (flows in mL/min, pressures in
 // mmHg; in log where they span more than a hundredfold), its title on one line; the colour, the
 // trees shown and the rest of the view in the address; all trees hidden leave the hull alone, the
-// legends saying nothing of theirs is drawn, as a quantity without a value says. The golden
-// `geometry-slide-field` holds no vessel graphs, which the view says. Another geometry keeps the
-// colour, the terminals, the hull and the segment budget where it holds them; a result store opened
-// afterwards drops them, as a geometry opened after a result drops the result's parameters (`vars`,
-// `time`, its `vstyle`).
+// legends saying nothing of theirs is drawn. The terminals' design flows (`flow_scaled`) colour
+// them with a bar in mL/min (the biliary tree's alone, without a value, say so); a terminal
+// quantity the store lacks is by tree, said. The golden `geometry-slide-field` holds no vessel
+// graphs, which the view says. Another geometry keeps the colour, the terminals, the hull and the
+// segment budget where it holds them; a result store opened afterwards drops them, as a geometry
+// opened after a result drops the result's parameters (`vars`, `time`, its `vstyle`).
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { serve, type Served } from '../scripts/serve'
@@ -187,15 +188,37 @@ test('all_trees_hidden_leave_the_hull_alone_and_the_legends_say_so', async ({ pa
   await expect(page.locator('[data-legend="terminals"] .note')).toContainText('Range of the trees')
 })
 
-test('a_terminal_quantity_without_a_value_says_so_and_has_no_colour_bar', async ({ page }) => {
-  // the golden terminals' flow is NaN at every terminal
-  await open(page, cube, '&terminals=flow')
+test('the_terminals_design_flows_colour_them_with_a_bar_in_ml_per_min', async ({ page }) => {
+  await open(page, cube)
+  const terminals = page.locator('select[name="terminals"]')
+  await expect(terminals.locator('option[value="flow_scaled"]')).toHaveText('flow_scaled (mL/min)')
+  // the golden holds no terminal flow of all NaN any more
+  await expect(terminals.locator('option[value="flow"]')).toHaveCount(0)
+  await terminals.selectOption('flow_scaled')
+  await expect.poll(() => param(page, 'terminals')).toBe('flow_scaled')
   const legend = page.locator('[data-legend="terminals"]')
+  await expect(legend.locator('.heading')).toHaveAttribute('title', 'terminal flow_scaled (mL/min)')
+  await expect(legend.locator('.bar')).toHaveCount(1)
+  await expect(legend.locator('.note')).toContainText('Range of the trees shown')
+  await expect(legend.locator('.ticks')).toContainText('mL/min')
+  await expect(viewer(page)).toHaveAttribute('data-busy', 'false')
+  // the biliary tree's terminals carry no design flow (NaN): alone, they say so, by tree
+  for (const tree of ['A', 'P', 'V']) await page.locator(`input[name="tree-${tree}"]`).uncheck()
   await expect(legend).toHaveText(
     /None of the terminals shown has a value: they are coloured by tree\./,
   )
   await expect(legend.locator('.bar')).toHaveCount(0)
-  await expect(page.locator('select[name="terminals"]')).toHaveValue('flow')
+  await expect(page.locator('.stage-errors')).toHaveCount(0)
+})
+
+test('a_terminal_quantity_the_store_lacks_is_by_tree_and_said', async ({ page }) => {
+  await open(page, cube, '&terminals=flow')
+  await expect(page.locator('.stage-notices')).toContainText(
+    'The terminals have no quantity flow: they are coloured by tree.',
+  )
+  await expect(page.locator('select[name="terminals"]')).toHaveValue('1')
+  await expect(page.locator('[data-legend="terminals"]')).toHaveCount(0)
+  await expect.poll(() => param(page, 'terminals')).toBe('1')
 })
 
 test('a_geometry_after_another_keeps_what_it_holds_and_drops_the_rest_with_a_note', async ({

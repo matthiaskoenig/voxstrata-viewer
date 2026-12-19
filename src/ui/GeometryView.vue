@@ -47,6 +47,7 @@ import {
   geometryView,
   quantityText,
   shownCount,
+  withoutBar,
   type GeometryParam,
   type TerminalShow,
 } from './geometry-view'
@@ -260,12 +261,7 @@ function legendOf(key: string | undefined, tree: Uint32Array | undefined, what: 
     log: made?.log ?? false,
     note: made?.note ?? 'Reading…',
     units: unitOf(q).unit,
-    none:
-      shownCount(tree, treeNames, treesShown.value) === 0
-        ? `No ${what} are shown.`
-        : made && !made.auto
-          ? `None of the ${what} shown has a value: they are coloured by tree.`
-          : '',
+    none: withoutBar(what, shownCount(tree, treeNames, treesShown.value), made),
   }
 }
 const edgeLegend = computed(() => legendOf(edgeKey.value, vessels?.tree, 'vessels'))
