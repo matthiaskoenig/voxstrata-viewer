@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fetches the stores of the showcase's pages, as showcase.lock.json pins them among the release
-// assets of the simulator (matthiaskoenig/voxstrata), into <out dir>/<page>/<name>/result.zarr (geometry.zarr of a geometry store):
+// assets of the simulator (matthiaskoenig/voxstrata), into <out dir>/<page>/<name>/result.zarr
+// (geometry.zarr of a geometry store):
 //
 // - a store of the release's showcase archive (voxstrata-showcase-<version>.tar, which holds each
 //   store as <name>.result.zarr.tar beside its manifest.json), or a store of its own tar (an
