@@ -2,9 +2,11 @@
 // `geometry-cube-quad` (four vessel trees, their terminals and the hull of the cube they fill)
 // opens in the geometry view, without a time bar: its trees coloured by tree or by a quantity of
 // their edges, which the colour bar shows in the units of the viewer (flows in mL/min, pressures in
-// mmHg; in log where they span more than a hundredfold), its title on one line; the colour, the
-// trees shown and the rest of the view in the address; all trees hidden leave the hull alone, the
-// legends saying nothing of theirs is drawn. The terminals' design flows (`flow_scaled`) colour
+// mmHg, a node's the mean of each edge's two; in log where they span more than a hundredfold), its
+// title whole on a row of its own above its controls; the colour, the trees shown and the rest of
+// the view in the address; all trees hidden leave the hull alone, the legends saying nothing of
+// theirs is drawn; values which could not be read are said in the legend and read again as the
+// quantity is chosen anew. The terminals' design flows (`flow_scaled`) colour
 // them with a bar in mL/min (the biliary tree's alone, without a value, say so); a terminal
 // quantity the store lacks is by tree, said. The golden `geometry-slide-field` holds no vessel
 // graphs, which the view says. Another geometry keeps the colour, the terminals, the hull and the
@@ -81,7 +83,9 @@ test('the_colour_list_holds_the_quantities_in_the_viewers_units', async ({ page 
   await expect.poll(() => param(page, 'colour')).toBe('flows')
   await colour.selectOption('pressures')
   await expect(page.locator('.viewer')).toHaveAttribute('data-drawn', 'geometry:pressures')
-  await expect(legend.locator('.heading')).toHaveText('pressures (mmHg)')
+  await expect(legend.locator('.heading')).toHaveText(
+    "pressures, mean of each edge's two nodes (mmHg)",
+  )
   await expect.poll(() => param(page, 'colour')).toBe('pressures')
   // the address opens the view again as it was left
   await page.reload()
@@ -161,15 +165,56 @@ test('the_flows_start_in_log_unless_the_user_chose', async ({ page }) => {
   await expect(viewer(page)).toHaveAttribute('data-drawn-scale', 'linear')
 })
 
-test('the_titles_of_the_legends_stay_on_one_line', async ({ page }) => {
-  await open(page, cube, '&colour=flows&terminals=pressure', 'geometry:flows')
-  const edges = page.locator('[data-legend="edges"] .heading')
-  const points = page.locator('[data-legend="terminals"] .heading')
-  await expect(points).toHaveAttribute('title', 'terminal pressure (mmHg)')
-  await expect(edges).toHaveAttribute('title', 'flows (mL/min)')
-  const height = async (heading: typeof edges) => (await heading.boundingBox())?.height ?? NaN
-  expect(await height(points)).toBe(await height(edges))
-  expect(await height(points)).toBeLessThan(24)
+test('the_titles_of_the_legends_are_whole_on_a_row_above_their_controls', async ({ page }) => {
+  await open(page, cube, '&colour=pressures&terminals=flow_scaled', 'geometry:pressures')
+  for (const [which, text] of [
+    ['edges', "pressures, mean of each edge's two nodes (mmHg)"],
+    ['terminals', 'terminal flow_scaled (mL/min)'],
+  ] as const) {
+    const legend = page.locator(`[data-legend="${which}"]`)
+    const heading = legend.locator('.heading')
+    await expect(heading).toHaveText(text)
+    // nothing of it cut: it wraps where it is long
+    const [scroll, client] = await heading.evaluate((h) => [h.scrollWidth, h.clientWidth])
+    expect(scroll, `the title of the ${which}`).toBeLessThanOrEqual(client)
+    // its controls on the row under it
+    const title = await heading.boundingBox()
+    for (const control of [
+      legend.locator('label.log'),
+      legend.locator('select[name="colormap"]'),
+    ]) {
+      const box = await control.boundingBox()
+      expect(box?.y ?? NaN, `a control of the ${which}`).toBeGreaterThanOrEqual(
+        (title?.y ?? NaN) + (title?.height ?? NaN),
+      )
+    }
+  }
+})
+
+test('a_quantity_not_read_says_so_and_is_read_again_when_chosen_anew', async ({ page }) => {
+  await open(page, cube)
+  // the terminals' pressures fail to arrive, once
+  let fail = true
+  await page.route('**/points/trees.terminals/pressure/c/**', (route) =>
+    fail ? route.fulfill({ status: 503, body: 'down' }) : route.fallback(),
+  )
+  const terminals = page.locator('select[name="terminals"]')
+  await terminals.selectOption('pressure')
+  const legend = page.locator('[data-legend="terminals"]')
+  await expect(legend).toHaveText(/Its values could not be read \(.+\): the terminals are coloured/)
+  await expect(legend).not.toHaveText(/Reading/)
+  await expect(legend.locator('.bar')).toHaveCount(0)
+  await expect(page.locator('.stage-errors')).toContainText('pressure:')
+  await expect(viewer(page)).toHaveAttribute('data-busy', 'false')
+  // chosen anew: read again, drawn with its bar
+  fail = false
+  await terminals.selectOption('1')
+  await terminals.selectOption('pressure')
+  await expect(legend.locator('.bar')).toHaveCount(1)
+  await expect(legend.locator('.note')).toContainText('Range of the trees')
+  await expect(page.locator('.stage-errors')).toHaveCount(0)
+  // the browser's own line of the failed request is no error of the page's
+  errors = errors.filter((text) => !text.includes('status of 503'))
 })
 
 test('all_trees_hidden_leave_the_hull_alone_and_the_legends_say_so', async ({ page }) => {
@@ -197,7 +242,7 @@ test('the_terminals_design_flows_colour_them_with_a_bar_in_ml_per_min', async ({
   await terminals.selectOption('flow_scaled')
   await expect.poll(() => param(page, 'terminals')).toBe('flow_scaled')
   const legend = page.locator('[data-legend="terminals"]')
-  await expect(legend.locator('.heading')).toHaveAttribute('title', 'terminal flow_scaled (mL/min)')
+  await expect(legend.locator('.heading')).toHaveText('terminal flow_scaled (mL/min)')
   await expect(legend.locator('.bar')).toHaveCount(1)
   await expect(legend.locator('.note')).toContainText('Range of the trees shown')
   await expect(legend.locator('.ticks')).toContainText('mL/min')

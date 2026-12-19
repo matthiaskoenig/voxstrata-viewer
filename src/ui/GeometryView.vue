@@ -8,8 +8,10 @@
   (`terminals`; those of the trees shown), and the hull they fill outlined (`hull`). A colour
   scale starts log where the values of the trees shown are all above 0 and span more than a
   hundredfold (`startsLog`), unless the user chose; a legend with nothing of its quantity drawn
-  (its trees hidden, or no value of theirs) says so, and a legend's title stays on one line. The orbit
-  camera (`cam`) starts framed on the hull, else on the store's box; the pointer and the keys move
+  (its trees hidden, no value of theirs, or its values not read, tried again as the user chooses it
+  anew) says so, a node quantity's says it is the mean of each edge's two nodes, and a legend's
+  title wraps whole on a line of its own, its controls under it. The orbit camera (`cam`) starts
+  framed on the hull, else on the store's box; the pointer and the keys move
   it as in the 3D view of a result (a drag turns, a right drag or Shift and a drag pans, the wheel
   or a pinch zooms, a double click or a double tap resets; the arrows, + and -, Home and 0). A
   store without vessel graphs says that its polygons and rasters are not shown. It has no times.
@@ -178,11 +180,16 @@ const unitOf = (q: Quantity) => shownUnit(q.unit, q.name)
 const values = shallowRef<Map<string, Float64Array>>(new Map())
 /** The quantities being read. */
 const reading = new Set<string>()
-/** The quantities whose values could not be read: not read again, not waited for. */
-const failed = shallowRef(new Set<string>())
+/**
+ * The quantities whose values could not be read, each with what went wrong: not waited for, said in
+ * their legends and over the picture, read again when the user chooses one anew.
+ */
+const failed = shallowRef(new Map<string, string>())
 const stop = new AbortController()
 /** What went wrong in reading the values, said over the picture. */
-const stageErrors = ref<string[]>([])
+const stageErrors = computed(() =>
+  [...failed.value].map(([key, text]) => `${byKey.get(key)?.name ?? key}: ${text}`),
+)
 
 /** The trees of the items of `key`: of the edges, or of the terminals. */
 function treeOf(key: string): Uint32Array | undefined {
@@ -213,8 +220,7 @@ function read(key: string): void {
     .catch((error: unknown) => {
       // the view stays, coloured by tree, and says what the values met
       if (stop.signal.aborted) return
-      failed.value = new Set([...failed.value, key])
-      stageErrors.value = [...stageErrors.value, `${q.name}: ${message(error)}`]
+      failed.value = new Map([...failed.value, [key, message(error)]])
     })
     .finally(() => {
       reading.delete(key)
@@ -229,9 +235,16 @@ const edgeKey = computed(() =>
 const pointKey = computed(() =>
   terminalShow.value.by === 'quantity' ? terminalShow.value.key : undefined,
 )
+/** Reads `key` again where its values could not be read: chosen anew, it is tried again. */
+function retry(key: string): void {
+  if (!failed.value.has(key)) return
+  failed.value = new Map([...failed.value].filter(([k]) => k !== key))
+}
 watch(
   [edgeKey, pointKey],
-  ([edge, point]) => {
+  ([edge, point], [oldEdge, oldPoint]) => {
+    if (edge && edge !== oldEdge) retry(edge)
+    if (point && point !== oldPoint) retry(point)
     if (edge) read(edge)
     if (point) read(point)
   },
@@ -251,6 +264,7 @@ function legendOf(key: string | undefined, tree: Uint32Array | undefined, what: 
   const scale = scales[key]
   if (!q || !scale) return undefined
   const made = v ? colourRange(v, tree, treeNames, treesShown.value, scale) : undefined
+  const error = failed.value.get(key)
   return {
     key,
     quantity: q,
@@ -261,7 +275,10 @@ function legendOf(key: string | undefined, tree: Uint32Array | undefined, what: 
     log: made?.log ?? false,
     note: made?.note ?? 'Reading…',
     units: unitOf(q).unit,
-    none: withoutBar(what, shownCount(tree, treeNames, treesShown.value), made),
+    none:
+      error === undefined
+        ? withoutBar(what, shownCount(tree, treeNames, treesShown.value), made)
+        : `Its values could not be read (${error}): the ${what} are coloured by tree.`,
   }
 }
 const edgeLegend = computed(() => legendOf(edgeKey.value, vessels?.tree, 'vessels'))
@@ -271,14 +288,16 @@ function askLog(key: string | undefined, on: boolean): void {
   const scale = key === undefined ? undefined : scales[key]
   if (scale) scale.log = on
 }
-/** A legend's title with its unit, whole (its tooltip, where it is cut short). */
-function titleOf(title: string, units: string): string {
-  return units ? `${title} (${displayUnits(units)})` : title
-}
-/** The title of a legend: the quantity as the address names it, for the terminals said so. */
-const edgeTitle = computed(() =>
-  edgeLegend.value ? quantityText(edgeLegend.value.key, source.quantities) : '',
-)
+/**
+ * The title of a legend: the quantity as the address names it, a node's said to be the mean of
+ * each edge's two nodes (as the vessels show it), for the terminals said so.
+ */
+const edgeTitle = computed(() => {
+  const legend = edgeLegend.value
+  if (!legend) return ''
+  const text = quantityText(legend.key, source.quantities)
+  return legend.quantity.on === 'nodes' ? `${text}, mean of each edge's two nodes` : text
+})
 const pointTitle = computed(() =>
   pointLegend.value ? `terminal ${quantityText(pointLegend.value.key, pointQuantities)}` : '',
 )
@@ -825,11 +844,11 @@ const description = computed(() => {
             :units="edgeLegend.units"
             :note="edgeLegend.note"
             :steady="true"
-            :one-line="true"
+            :title-row="true"
             @update:log="(on: boolean) => askLog(edgeKey, on)"
           />
           <section v-else class="legend-none" data-legend="edges">
-            <h2 class="heading" :title="titleOf(edgeTitle, edgeLegend.units)">
+            <h2 class="heading">
               {{ edgeTitle
               }}<span v-if="edgeLegend.units" class="units">
                 ({{ displayUnits(edgeLegend.units) }})</span
@@ -860,11 +879,11 @@ const description = computed(() => {
             :units="pointLegend.units"
             :note="pointLegend.note"
             :steady="true"
-            :one-line="true"
+            :title-row="true"
             @update:log="(on: boolean) => askLog(pointKey, on)"
           />
           <section v-else class="legend-none" data-legend="terminals">
-            <h2 class="heading" :title="titleOf(pointTitle, pointLegend.units)">
+            <h2 class="heading">
               {{ pointTitle
               }}<span v-if="pointLegend.units" class="units">
                 ({{ displayUnits(pointLegend.units) }})</span
@@ -1099,9 +1118,7 @@ canvas:focus-visible {
 }
 
 .legend-none .heading {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .legend-none .units {
