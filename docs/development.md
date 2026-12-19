@@ -278,13 +278,14 @@ and `bundle.sh` put there. `the 3D example opens in the 3D view` checks that the
 example opens its store in the 3D view cut at mid-height, the 2D slice one click away and kept by a
 reload, and `site_3d_example_opens` that `?view=2d` opens it on the slice at mid-height. The site's
 tests (`e2e/site.spec.ts`) run each page on a golden store of the pinned `@voxstrata/contract`
-(`fem-2d-lobule`, `fem-3d-lobule`, `fem-vessels`, `voxel-vessels`), or on the stores of the
-showcase: `showcase.lock.json` pins each page's store among the release assets of voxstrata (its
-URL, sha256 and format), `node scripts/showcase.mjs <dir>` fetches them into
-`<dir>/<page>/<name>/result.zarr`, and `VOXSTRATA_VIEWER_SITE_<PAGE>_STORE` names the store of
-each page by its name in the lock (`VOXSTRATA_VIEWER_SITE_APP_STORE`,
-`VOXSTRATA_VIEWER_SITE_APP3D_STORE`, `VOXSTRATA_VIEWER_SITE_VESSELS_STORE`,
-`VOXSTRATA_VIEWER_SITE_VOXEL_STORE`, each a `result.zarr`).
+(`fem-2d-lobule`, `fem-3d-lobule`, `fem-vessels`, `voxel-vessels`, and `geometry-cube-quad` as
+three sets of the cube trees), or on the stores of the showcase: `showcase.lock.json` pins each
+page's store among the release assets of voxstrata (its URL, sha256 and format), `node
+scripts/showcase.mjs <dir>` fetches them into `<dir>/<page>/<name>/result.zarr` (`geometry.zarr`
+of a geometry store), and `VOXSTRATA_VIEWER_SITE_<PAGE>_STORE` names the store of each page by
+its name in the lock (`VOXSTRATA_VIEWER_SITE_APP_STORE`, `VOXSTRATA_VIEWER_SITE_APP3D_STORE`,
+`VOXSTRATA_VIEWER_SITE_VESSELS_STORE`, `VOXSTRATA_VIEWER_SITE_VOXEL_STORE`, each a `result.zarr`;
+`VOXSTRATA_VIEWER_SITE_TREES_STORE` the folder of the trees' sets, `<name>/geometry.zarr` each).
 
 The 3D view (`src/gpu3d/`, [Viewer](index.md#the-3d-view)) draws with its own renderer,
 `createRenderer3d` of `renderer3d.ts`, on the device and the frame loop the 2D renderer shares:

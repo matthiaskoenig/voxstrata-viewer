@@ -34,7 +34,7 @@ const PACKAGE = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')) a
   dependencies: Record<string, string>
 }
 /** The pages which show a store of the showcase. */
-const PAGES = ['app', 'app3d', 'vessels', 'voxel']
+const PAGES = ['app', 'app3d', 'vessels', 'voxel', 'trees']
 
 describe('the showcase lock', () => {
   test('every_showcase_store_is_in_a_format_the_viewer_reads', () => {

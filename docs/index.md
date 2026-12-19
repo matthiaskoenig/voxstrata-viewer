@@ -186,7 +186,10 @@ vessel trees grown into a cube of tissue, as `geometry/1` stores: each set holds
 (arterial, biliary, portal and venous), the sets `cube-quad-10`, `-100`, `-1000`, `-10000` and
 `-100000` with that many terminals per tree, pinned in `showcase.lock.json`, which the docs workflow
 downloads from a release of voxstrata and `scripts/bundle.sh` puts beside the page as
-`showcase/trees/<set>/geometry.zarr`. The page opens the set of 1000 terminals per tree; the choice
+`showcase/trees/<set>/geometry.zarr`. The current sets are made with voxstrata 0.3.0-rc.1 at
+commit `8db7f98d6dce`, their [data
+release](https://github.com/matthiaskoenig/voxstrata/releases/tag/example-cube-trees-8db7f98)
+holding each as its own tar. The page opens the set of 1000 terminals per tree; the choice
 of the set in its header (**Terminals per tree**, a click or the arrow keys) sets the element's
 `result` and the page's `?result=`, so that a reload or a link opens that set, and the next set
 keeps the colour and the terminals where it holds that quantity. A geometry has no times: the view
