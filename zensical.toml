@@ -45,6 +45,7 @@ nav = [
   { "Reports" = [
     { "The 3D renderer benchmark" = "results/2026-12-viewer-3d-benchmark.md" },
     { "The 3D viewer and the browser slab" = "results/2026-12-lobule-3d-viewer.md" },
+    { "The cube trees in the viewer" = "results/2026-12-cube-trees-viewer.md" },
   ] },
   { "Development" = "development.md" },
 ]

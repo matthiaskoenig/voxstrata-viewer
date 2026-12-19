@@ -182,14 +182,17 @@ It takes the [URL parameters](#url-parameters) of the other pages:
 ## The cube trees
 
 [The viewer's page of the cube trees](showcase/trees/index.html) (`showcase/trees/`) shows the
-vessel trees grown into a cube of tissue, as `geometry/1` stores: the sets `cube-quad-10`, `-100`,
-`-1000`, `-10000` and `-100000` of that many trees, pinned in `showcase.lock.json`, which the docs
-workflow downloads from a release of voxstrata and `scripts/bundle.sh` puts beside the page as
-`showcase/trees/<set>/geometry.zarr`. The page opens the set of 1000 trees; the choice of the set in
-its header sets the element's `result`, and the next set keeps the colour and the terminals where it
-holds that quantity. A geometry has no times: the view is the trees as tubes (or lines), coloured by
-tree or by a quantity of their edges, their terminals as dots by tree or by a quantity of theirs,
-and the hull of the cube, outlined. Its page is the element
+vessel trees grown into a cube of tissue, as `geometry/1` stores: each set holds the same four trees
+(arterial, biliary, portal and venous), the sets `cube-quad-10`, `-100`, `-1000`, `-10000` and
+`-100000` with that many terminals per tree, pinned in `showcase.lock.json`, which the docs workflow
+downloads from a release of voxstrata and `scripts/bundle.sh` puts beside the page as
+`showcase/trees/<set>/geometry.zarr`. The page opens the set of 1000 terminals per tree; the choice
+of the set in its header (**Terminals per tree**, a click or the arrow keys) sets the element's
+`result` and the page's `?result=`, so that a reload or a link opens that set, and the next set
+keeps the colour and the terminals where it holds that quantity. A geometry has no times: the view
+is the trees as tubes (or lines), coloured by tree or by a quantity of their edges, their terminals
+as dots by tree or by a quantity of theirs, and the hull of the cube, outlined. Its page is the
+element
 
 ```html
 <voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" terminals="1" hull="1">
@@ -198,11 +201,12 @@ and the hull of the cube, outlined. Its page is the element
 
 which takes the geometry's [URL parameters](#url-parameters) (`colour`, `terminals`, `hull`,
 `segments`, `vstyle` and `trees`) and `cam`; a geometry store of another origin opens by
-`?result=`. A geometry of more than 50,000 segments (the sets of 10000 and 100000 trees) starts as
-lines, which turn within 10 ms a frame on an integrated GPU even for the 800,004 segments of the
-100000 set, its tubes offered with a note: they are traced per pixel and take 25 ms a frame for the
-10000 set and over 100 ms for the 100000 set ([The cube trees in the viewer,
-measured](results/2026-12-cube-trees-viewer.md)).
+`?result=`. A geometry of more than 50,000 segments (the 10000 and 100000 sets) starts as lines,
+which turn within 10 ms a frame on an integrated GPU even for the 800,004 segments of the 100000
+set, its tubes offered with a note: they are traced per pixel and cost the GPU 25 ms a frame for
+the 10000 set and over 100 ms for the 100000 set, and as the frames queue the picture lags behind
+the pointer as it turns, by about 0.2 s (214 ms) for the 10000 set and by seconds for the 100000
+set ([The cube trees in the viewer, measured](results/2026-12-cube-trees-viewer.md)).
 
 ## Open a voxel result and show vectors
 
