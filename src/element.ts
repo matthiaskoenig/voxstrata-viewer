@@ -2,7 +2,7 @@
 // pins="x1,y1;x2,y2" slice="z:150" time="960" view="3d;2d" cam="..." clip="on" side="below">` on a
 // store of the finite elements (result/4), the same on a store of the voxel engine (result/5) with
 // its atlas's budget (`budget="512"`), on a geometry store (geometry/1, `colour="flows"
-// terminals="1" hull="1" segments="200000"`), or, in live mode, `<voxstrata-viewer live="<url>">`,
+// terminals="1" hull="1" segments="50000"`), or, in live mode, `<voxstrata-viewer live="<url>">`,
 // with an open shadow root which holds the shell and its styles: a page embeds the viewer without
 // its styles reaching the page or the page's reaching it (but for the theme tokens, `theme.css`).
 import { defineCustomElement } from 'vue'

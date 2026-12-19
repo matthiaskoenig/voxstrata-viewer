@@ -102,7 +102,8 @@ Pages settings), after all of that passed.
 
 CI does not run the timing gates (`npm run e2e:perf`, the project `perf`): they need the machine's
 GPU and, for the largest of them, stores which no release carries (`VOXSTRATA_PERF_LOBULES7`,
-`e2e/perf-store.ts`). They run locally, on a machine with a GPU, before a change of the renderer is
+`e2e/perf-store.ts`), and the cube trees of `e2e/geometry.perf.ts` from a folder of their sets
+`cube-quad-<n>/geometry.zarr` which `VOXSTRATA_PERF_CUBE_TREES` names. They run locally, on a machine with a GPU, before a change of the renderer is
 merged; a gate whose store is not named is skipped, saying so. Until the stores of the FEM gates are
 published and a machine with a GPU runs them for this repository, a change is checked without them
 (lint, type check, unit and end-to-end tests), and its pull request says that the gates were not

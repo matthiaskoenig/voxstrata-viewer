@@ -198,7 +198,11 @@ and the hull of the cube, outlined. Its page is the element
 
 which takes the geometry's [URL parameters](#url-parameters) (`colour`, `terminals`, `hull`,
 `segments`, `vstyle` and `trees`) and `cam`; a geometry store of another origin opens by
-`?result=`.
+`?result=`. A geometry of more than 50,000 segments (the sets of 10000 and 100000 trees) starts as
+lines, which turn within 10 ms a frame on an integrated GPU even for the 800,004 segments of the
+100000 set, its tubes offered with a note: they are traced per pixel and take 25 ms a frame for the
+10000 set and over 100 ms for the 100000 set ([The cube trees in the viewer,
+measured](results/2026-12-cube-trees-viewer.md)).
 
 ## Open a voxel result and show vectors
 
@@ -1324,8 +1328,8 @@ The viewer's pages (`showcase/app/`, `showcase/app3d/`, `showcase/vessels/`, `sh
   (their trees' colours, without it) or a quantity of their edges by its name (`?colour=flows`; by
   its key, `edges/radius`, where names repeat). `?terminals=1`, `0` or `<quantity>`: its terminals
   by tree (`1`, without it), off (`0`) or by a quantity of theirs (`?terminals=pressure`).
-  `?hull=1` or `?hull=0`: the hull of its cube, outlined (`1`, without it). `?segments=200000`: its
-  segment budget, a positive integer (200000 without it), above which its trees start as lines,
+  `?hull=1` or `?hull=0`: the hull of its cube, outlined (`1`, without it). `?segments=50000`: its
+  segment budget, a positive integer (50000 without it), above which its trees start as lines,
   not as tubes (`?vstyle=tubes` or `?vstyle=lines` shows either). Choosing them in the view
   updates the first three; one that is no value or quantity of the store is shown as the default,
   with a note. Another geometry opened by `?result=` or by the page's element keeps the colour and

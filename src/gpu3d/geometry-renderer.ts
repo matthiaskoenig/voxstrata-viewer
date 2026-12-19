@@ -107,6 +107,58 @@ export async function createGeometryRenderer(canvas: HTMLCanvasElement): Promise
   return renderer
 }
 
+/** The newest frames' times `geometryStats` keeps. */
+const FRAME_TIMES = 256
+
+/**
+ * What the geometry renderers of the page drew, for the tests and the timing gates: the frames
+ * submitted, and of those the GPU has done (`timed`) the newest's times, ms from the start of the
+ * frame's work to the GPU having done it (`frameMs`), of that the time to put on the device what
+ * the frame draws and was not there (`syncMs`: the buffers of a style first drawn), and when the
+ * GPU had done it (`doneAt`, `performance.now()`); the segments of the newest frame done.
+ */
+const stats = {
+  frames: 0,
+  timed: 0,
+  segments: 0,
+  frameMs: [] as number[],
+  syncMs: [] as number[],
+  doneAt: [] as number[],
+}
+
+/** `stats`, as they are now. */
+export function geometryStats(): {
+  frames: number
+  timed: number
+  segments: number
+  frameMs: number[]
+  syncMs: number[]
+  doneAt: number[]
+} {
+  return {
+    ...stats,
+    frameMs: [...stats.frameMs],
+    syncMs: [...stats.syncMs],
+    doneAt: [...stats.doneAt],
+  }
+}
+
+/** A frame of `segments` started at `started` was done by the GPU now; `syncMs` its buffers'. */
+function timed(started: number, syncMs: number, segments: number): number {
+  const now = performance.now()
+  stats.timed++
+  stats.segments = segments
+  stats.frameMs.push(now - started)
+  stats.syncMs.push(syncMs)
+  stats.doneAt.push(now)
+  if (stats.frameMs.length > FRAME_TIMES) {
+    stats.frameMs.shift()
+    stats.syncMs.shift()
+    stats.doneAt.shift()
+  }
+  return now - started
+}
+
 /** A box which holds everything: the lines are cut by none. */
 const EVERYWHERE: Box3 = { min: [-1e30, -1e30, -1e30], max: [1e30, 1e30, 1e30] }
 
@@ -426,6 +478,7 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     if (!gpu || this.loop.destroyed) return
     const done = this.loop.take()
     const { segments, points } = this.sync(gpu)
+    const syncMs = performance.now() - started
     const texture = this.context.getCurrentTexture()
     const { width, height } = texture
     const { target, depth } = attachments(gpu, texture)
@@ -470,8 +523,9 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     gpu.hull.draw(pass, frame.world, EVERYWHERE, true)
     pass.end()
     gpu.device.queue.submit([encoder.finish()])
+    stats.frames++
     void this.loop.submitted(gpu.device, done).then((ok) => {
-      if (ok) this.drawn = { frameMs: performance.now() - started, segments, points }
+      if (ok) this.drawn = { frameMs: timed(started, syncMs, segments), segments, points }
     })
   }
 

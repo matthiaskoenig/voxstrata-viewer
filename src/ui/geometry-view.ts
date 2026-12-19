@@ -16,8 +16,12 @@ import type { Parsed } from './view3d'
 import { useViewParam, type ViewParam } from './view-param'
 import { formatTrees, parseTrees } from './vessels'
 
-/** The segments above which the trees start as lines, where `segments=` gives no budget. */
-export const SEGMENT_BUDGET = 200_000
+/**
+ * The segments above which the trees start as lines, where `segments=` gives no budget: the most
+ * whose tubes turn within 33 ms a frame on an integrated GPU (the Intel UHD 770), rounded down to
+ * a multiple of 50,000 (docs/results/2026-12-cube-trees-viewer.md).
+ */
+export const SEGMENT_BUDGET = 50_000
 
 /** The styles the trees are drawn in. */
 export const GEOMETRY_STYLES: readonly GeometryStyle[] = ['tubes', 'lines', 'off']
