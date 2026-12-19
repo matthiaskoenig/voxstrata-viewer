@@ -10,13 +10,17 @@
 // without SI on its first variable), cut across z through the terminal beads, its walls among the
 // outlines. The page of the voxel example (docs/showcase/voxel) is the one viewer on a result/5
 // store: it opens its run in the 3D view's volume with its record, and a store of another origin by
-// `?result=`.
+// `?result=`. The page of the cube trees (docs/showcase/trees) opens a geometry store, its set of
+// 1000 trees, coloured by tree with the terminals and the hull, and the choice of the set opens
+// another.
 //
 // The stores: the golden stores of the pinned @voxstrata/contract (fem-2d-lobule, fem-3d-lobule,
 // fem-vessels and voxel-vessels), or the showcase's stores of showcase.lock.json, which
 // `node scripts/showcase.mjs <dir>` fetches and VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names, by the
 // page of the lock (VOXSTRATA_VIEWER_SITE_APP_STORE, ..._APP3D_STORE, ..._VESSELS_STORE,
-// ..._VOXEL_STORE, each a result.zarr), as the docs workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as GitHub Pages serves a project site.
+// ..._VOXEL_STORE, each a result.zarr; ..._TREES_STORE the folder of the page's sets, <name>/geometry.zarr),
+// as the docs workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as
+// GitHub Pages serves a project site.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -44,6 +48,8 @@ function storeOf(page: string, golden: GoldenCase): string {
   const named = process.env[`VOXSTRATA_VIEWER_SITE_${page.toUpperCase()}_STORE`]
   return named !== undefined && named !== '' ? named : join(goldenDir(golden), 'result.zarr')
 }
+/** The sets of the page of the cube trees which the test site holds (each the golden store). */
+const TREES_SETS = ['cube-quad-1000', 'cube-quad-10']
 /** The walls of the block of the vessel tree example. */
 const VESSELS_WALLS = ['A_terminal', 'P_terminal', 'V_terminal', 'block']
 /** The time (s) the vessel tree example's page opens its store at. */
@@ -95,12 +101,25 @@ let exampleTimes: Float64Array
 let pages: Served
 
 test.beforeAll(async () => {
-  test.setTimeout(3 * BUNDLE_MS + 60_000)
+  test.setTimeout(4 * BUNDLE_MS + 60_000)
   dir = await mkdtemp(join(tmpdir(), 'voxstrata-viewer-site-'))
   site = join(dir, 'pages/voxstrata-viewer')
   await bundle(site, 'app', [`example=${storeOf('app', 'fem-2d-lobule')}`], BUNDLE_MS)
   await bundle(site, 'app3d', [`example=${storeOf('app3d', 'fem-3d-lobule')}`], BUNDLE_MS)
   await bundle(site, 'vessels', [`example=${storeOf('vessels', 'fem-vessels')}`], BUNDLE_MS)
+  // the page of the cube trees: the golden geometry store as two of its sets, or the lock's stores
+  // (VOXSTRATA_VIEWER_SITE_TREES_STORE: the folder of the page, <name>/geometry.zarr of each set)
+  const trees = process.env.VOXSTRATA_VIEWER_SITE_TREES_STORE
+  await bundle(
+    site,
+    'trees',
+    TREES_SETS.map((name) =>
+      trees !== undefined && trees !== ''
+        ? `${name}=${join(trees, name, 'geometry.zarr')}`
+        : `${name}=${goldenDir('geometry-cube-quad')}`,
+    ),
+    BUNDLE_MS,
+  )
   await bundle(site, 'voxel', [`example=${storeOf('voxel', 'voxel-vessels')}`], BUNDLE_MS)
   const grid = fixtureGrid()
   await writeFixtureResult(join(site, 'stores/other'), {
@@ -503,6 +522,50 @@ test('the vessel example opens in the 3D view', async ({ page }) => {
   expect(new URL(page.url()).search).toBe(
     exampleQuery(store.times, VESSELS_TIME, ...(real ? [] : [`vars=${first}`])),
   )
+})
+
+test('the cube trees page opens its set and switches to another', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${server.url}voxstrata-viewer/showcase/trees/`)
+  await expect(page).toHaveTitle('Cube trees - voxstrata-viewer')
+  await expect(page.locator('body > header h1')).toHaveText('Viewer, cube trees')
+  expect(await linkTarget(page, 'about the cube trees')).toBe(siteUrl(page, '#the-cube-trees'))
+  // the set of 1000 trees, coloured by tree, with its terminals by tree and its hull
+  const viewer = page.locator('.viewer')
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+  await expect(viewer).toHaveAttribute('data-busy', 'false')
+  const title = page.locator('.geometry-view h1')
+  await expect(title).toHaveAttribute('title', /\/trees\/cube-quad-1000\/geometry\.zarr\/?$/)
+  await expect(page.locator('select[name="colour"]')).toHaveValue('tree')
+  await expect(page.locator('select[name="terminals"]')).toHaveValue('1')
+  await expect(page.locator('input[name="hull"]')).toBeChecked()
+  const sets = page.getByRole('radiogroup', { name: 'Trees' })
+  await expect(sets.getByRole('radio')).toHaveText(['10', '100', '1000', '10000', '100000'])
+  await expect(sets.getByRole('radio', { name: '1000', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  // tubes are drawn: much of the canvas is not the background (its top left)
+  const png = PNG.sync.read(await page.locator('.geometry-view canvas').screenshot())
+  const bg = png.data.subarray(0, 3).join()
+  let drawn = 0
+  for (let k = 0; k < png.data.length; k += 4) {
+    if (png.data.subarray(k, k + 3).join() !== bg) drawn++
+  }
+  expect(drawn / (png.width * png.height)).toBeGreaterThan(0.01)
+  // the set of 10 trees opens, the colour and the terminals kept
+  await sets.getByRole('radio', { name: '10', exact: true }).click()
+  await expect(title).toHaveAttribute('title', /\/trees\/cube-quad-10\/geometry\.zarr\/?$/)
+  await expect(sets.getByRole('radio', { name: '10', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+  await expect(viewer).toHaveAttribute('data-busy', 'false')
+  await expect(page.locator('select[name="colour"]')).toHaveValue('tree')
+  await expect(page.locator('select[name="terminals"]')).toHaveValue('1')
 })
 
 /** The view the voxel example's page opens its store in, as `?view=` and `?mode=` take it. */

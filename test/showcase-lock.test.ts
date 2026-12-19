@@ -6,13 +6,13 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { serve, type Served } from '../scripts/serve'
-import { FORMATS_READ } from '../src/source/open'
+import { FORMATS_READ, GEOMETRY } from '../src/source/open'
 import { goldenDir } from './golden'
 
 interface LockStore {
@@ -40,7 +40,7 @@ describe('the showcase lock', () => {
   test('every_showcase_store_is_in_a_format_the_viewer_reads', () => {
     expect(LOCK.stores.length).toBeGreaterThan(0)
     for (const store of LOCK.stores) {
-      expect(FORMATS_READ as readonly string[], store.name).toContain(store.format)
+      expect([...FORMATS_READ, GEOMETRY] as readonly string[], store.name).toContain(store.format)
     }
   })
 
@@ -121,6 +121,27 @@ describe('scripts/showcase.mjs', () => {
     ])
     // a store's own tar, as a prerelease of an example holds it
     await pack('vessels.result.zarr.tar', goldenDir('fem-vessels'), ['result.zarr'])
+    // a geometry store's own tar, and a showcase archive holding one: the golden store is the
+    // folder geometry.zarr
+    const geometries = join(dir, 'geometries')
+    await cp(goldenDir('geometry-cube-quad'), join(geometries, 'geometry.zarr'), {
+      recursive: true,
+    })
+    await pack('trees.geometry.zarr.tar', geometries, ['geometry.zarr'])
+    const archived = join(dir, 'archived')
+    await mkdir(archived)
+    execFileSync('tar', [
+      '-cf',
+      join(archived, 'cube-quad-10.geometry.zarr.tar'),
+      '-C',
+      geometries,
+      'geometry.zarr',
+    ])
+    await writeFile(join(archived, 'manifest.json'), '{}')
+    await pack('geometries-showcase.tar', archived, [
+      'cube-quad-10.geometry.zarr.tar',
+      'manifest.json',
+    ])
     // the same as a tar of `.` lists them: every member under `./`
     const dotted = join(dir, 'dotted')
     await mkdir(dotted)
@@ -216,6 +237,30 @@ describe('scripts/showcase.mjs', () => {
     }
     // nothing but the stores is left in the folder
     expect(existsSync(join(dir, 'out', archive))).toBe(false)
+  })
+
+  test('a_geometry_store_is_unpacked_as_geometry_zarr_from_its_tar_and_from_an_archive', async () => {
+    const { status, stderr } = await showcase('geometry', [
+      entry('trees', 'cube-quad-1000', 'trees.geometry.zarr.tar', 'geometry/1'),
+      entry('trees', 'cube-quad-10', 'geometries-showcase.tar', 'geometry/1'),
+    ])
+    expect(stderr).toBe('')
+    expect(status).toBe(0)
+    const golden = await readFile(join(goldenDir('geometry-cube-quad'), 'zarr.json'), 'utf8')
+    for (const name of ['cube-quad-1000', 'cube-quad-10']) {
+      const store = join(dir, 'geometry', 'trees', name)
+      expect(await readFile(join(store, 'geometry.zarr', 'zarr.json'), 'utf8')).toBe(golden)
+      expect(existsSync(join(store, 'result.zarr'))).toBe(false)
+    }
+  })
+
+  test('a_geometry_store_in_another_format_than_its_pin_is_refused_by_name', async () => {
+    const { status, stderr } = await showcase('geometry-format', [
+      entry('trees', 'cube-quad-10', 'trees.geometry.zarr.tar', 'result/4'),
+    ])
+    expect(status).toBe(1)
+    expect(stderr).toContain('trees/cube-quad-10')
+    expect(stderr).toContain('geometry/1')
   })
 
   test('a_store_whose_bytes_differ_from_its_pin_is_refused_by_name', async () => {

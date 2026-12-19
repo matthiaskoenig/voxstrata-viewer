@@ -1,8 +1,8 @@
 # Watching runs
 
-The viewer shows a simulation while it runs. The simulator serves the result stores of a directory
-over HTTP with `voxstrata serve`, and the viewer lists them, opens one and draws each output time
-soon after the simulation has written it. Where the server allows it, the viewer also starts a run
+The viewer shows a simulation while it runs. The simulator serves the stores of a directory (the
+results and the `geometry/1` stores of vessel trees) over HTTP with `voxstrata serve`, and the
+viewer lists them, opens one and draws each output time soon after the simulation has written it. Where the server allows it, the viewer also starts a run
 of a study in that directory and stops it.
 
 ```bash

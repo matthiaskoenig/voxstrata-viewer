@@ -36,6 +36,7 @@ nav = [
     { "The 2D app" = "showcase/app/index.html" },
     { "The 3D app" = "showcase/app3d/index.html" },
     { "Vessels" = "showcase/vessels/index.html" },
+    { "Cube trees" = "showcase/trees/index.html" },
     { "Voxel" = "showcase/voxel/index.html" },
     { "The live lobule demo" = "showcase/lobule-demo.md" },
     { "HCC in the browser" = "showcase/hcc-demo.md" },
