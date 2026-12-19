@@ -1,8 +1,11 @@
 // The points of the 3D view (points.ts): a disc `size` device px across facing the screen about
 // each point (relative to the view's centre), in its colour (RGBA8 sRGB as the vertex format
 // unpacks it) within a ring `ring` device px wide in that colour times `shade`, opaque, the ring's
-// inner edge and the disc's outer edge smoothed over a pixel (the square about it drawn, what lies
-// outside the disc dropped). One instance per point, a strip of 4 vertices; a point of a tree
+// inner edge smoothed over a pixel. The disc is drawn as the polygon of `SIDES` sides about it
+// (its edge smoothed by the multisampling, as the tubes' and lines' are), not as a square whose
+// corners are dropped: a fragment which may be dropped costs the depth test before it, which
+// skips the dots hidden behind others (400,004 terminals overlap). One instance per point, a
+// strip of `SIDES` vertices (points.ts `POINT_VERTICES`); a point of a tree
 // `mask` does not show (a bit per tree, `0xffffffff` every one) is dropped (outside the clip
 // volume), one of no tree (`0xffffffff`) never.
 //
@@ -38,17 +41,22 @@ struct Frame {
 // How much of the radius of its widest tube a point is drawn nearer than where its ray leaves its
 // tubes: so that it wins the depth test there whatever the rounding.
 const MARGIN = 0.05;
-// How much more, of the half diagonal of its square (um at its distance): the square is flat, at
-// one depth, and the tube's surface beside its ray nearer where it slopes towards the eye; so that
-// it shows whole over a surface which slopes up to 2 in 1 (63 degrees) under it.
+// How much more, of the half diagonal of the square about its dot (um at its distance; beyond its
+// polygon's corners): the dot is flat, at one depth, and the tube's surface beside its ray nearer
+// where it slopes towards the eye; so that it shows whole over a surface which slopes up to 2 in 1
+// (63 degrees) under it.
 const SLOPE = 2.0;
 
 struct Out {
   @builtin(position) clip: vec4f,
   @location(0) colour: vec4f,
-  // the place in the square, -1 to 1 each way
+  // the place in the disc, its radius 1 (its polygon's corners a little beyond)
   @location(1) corner: vec2f,
 }
+
+// The sides of a dot's polygon: its corners 1 / cos(pi / 12), 3.5 %, beyond the disc.
+const SIDES = 12u;
+const PI = 3.14159265358979;
 
 const EVERY_TREE = 0xffffffffu;
 
@@ -91,8 +99,10 @@ fn vs(
   @location(1) colour: vec4f,
   @location(2) tree: u32,
 ) -> Out {
-  // the corner, -1 or 1 each way: (0, 0), (1, 0), (0, 1), (1, 1) of the strip
-  let corner = vec2f(f32(v & 1u), f32(v >> 1u)) * 2.0 - 1.0;
+  // the polygon's corner of the strip's vertex v, from each side in turn: 0, 1, 11, 2, 10, ...
+  let i = select((SIDES - v / 2u) % SIDES, (v + 1u) / 2u, (v & 1u) == 1u);
+  let angle = 2.0 * PI * f32(i) / f32(SIDES);
+  let corner = vec2f(cos(angle), sin(angle)) / cos(PI / f32(SIDES));
   var place = p;
   let to_eye = frame.eye - p;
   let away = length(to_eye);
@@ -112,7 +122,7 @@ fn vs(
   }
   var out: Out;
   let clip = frame.view_proj * vec4f(place, 1.0);
-  // half the side each way, in clip units at the point's w (2 clip units span the viewport)
+  // the radius each way, in clip units at the point's w (2 clip units span the viewport)
   out.clip = vec4f(clip.xy + corner * frame.size / frame.viewport * clip.w, clip.zw);
   if (!shown(tree, frame.mask)) {
     out.clip = vec4f(2.0, 2.0, 2.0, 1.0);
@@ -126,12 +136,6 @@ fn vs(
 fn fs(in: Out) -> @location(0) vec4f {
   // device px in from the disc's edge
   let inside = (1.0 - length(in.corner)) * 0.5 * frame.size;
-  // how much of the pixel the disc covers: none, dropped (nor its depth written)
-  let cover = clamp(inside + 0.5, 0.0, 1.0);
-  if (cover <= 0.0) {
-    discard;
-  }
   let fill = clamp(inside - frame.ring + 0.5, 0.0, 1.0);
-  // premultiplied, as the pass blends
-  return vec4f(mix(in.colour.rgb * frame.shade, in.colour.rgb, fill) * cover, cover);
+  return vec4f(mix(in.colour.rgb * frame.shade, in.colour.rgb, fill), 1.0);
 }

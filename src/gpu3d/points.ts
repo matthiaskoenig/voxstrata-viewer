@@ -17,6 +17,9 @@ import { NEUTRAL } from '../ui/geometry-colour'
 import shader from './shaders/points.wgsl?raw'
 import { DEPTH_FORMAT } from './surface-pass'
 
+/** The vertices of a dot: a strip over the polygon of 12 sides (shaders/points.wgsl `SIDES`). */
+const POINT_VERTICES = 12
+
 /** The diameter of a dot, CSS px (times the pixel ratio: device px). */
 export const DOT_CSS_PX = 6
 
@@ -247,7 +250,7 @@ export class PointPass {
     pass.setVertexBuffer(0, points.position)
     pass.setVertexBuffer(1, points.colour)
     pass.setVertexBuffer(2, points.tree)
-    pass.draw(4, points.count)
+    pass.draw(POINT_VERTICES, points.count)
   }
 
   /** The points' buffers given back. */
