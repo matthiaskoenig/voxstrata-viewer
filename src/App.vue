@@ -130,7 +130,10 @@ function exposeRun(run: LiveRun): void {
 const emit = defineEmits<{
   /** A store was opened from the viewer's own form: its URL. */
   open: [url: string]
-  /** The store failed to open, or its view failed: none is shown, the message says why. */
+  /**
+   * The store failed to open, or its view failed: none is shown, the message (the error shown)
+   * says why. Not for a token asked for, nor the token's field left.
+   */
   failed: [message: string]
   /** The user changed the variables shown: as `vars` takes them. */
   vars: [vars: string]
@@ -490,16 +493,24 @@ function forgetOwn(): void {
     })
   }
 }
-watch(
-  () => props.result,
-  (next) => {
-    if ((next ?? '') !== url.value || folder.value) forgetOwn()
-    url.value = next ?? ''
-    folder.value = undefined
-    typed.value = next ?? ''
-    generation.value++
-  },
-)
+/** Opens the store `next` (none: the empty form), as `result` set to it does. */
+function openResult(next: string | undefined): void {
+  if ((next ?? '') !== url.value || folder.value) forgetOwn()
+  url.value = next ?? ''
+  folder.value = undefined
+  typed.value = next ?? ''
+  generation.value++
+}
+watch(() => props.result, openResult)
+/**
+ * Opens the store `result` names again, whatever is shown: after it failed (`failed`), or after
+ * the viewer's own form opened another. Nothing without `result`.
+ */
+function reopenResult(): void {
+  if (props.result) openResult(props.result)
+}
+// the element's method `reopen()` (`reopen` below is the server's store made again)
+defineExpose({ reopen: reopenResult })
 
 /**
  * What the viewer is keyed by: the opening, and of a voxel store the budget of its atlas, which

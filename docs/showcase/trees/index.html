@@ -90,9 +90,24 @@
     // stop on the set checked (else the first), the arrow keys, Home and End moving the choice.
     const viewer = document.querySelector('voxstrata-viewer')
     const buttons = [...document.querySelectorAll('.sets [role="radio"]')]
-    /** The set of a store's address (`cube-quad-<n>/geometry.zarr`), none for another store. */
-    const setOf = (result) =>
-      /^(?:\.\/)?cube-quad-(\d+)\/geometry\.zarr\/?$/.exec(result ?? '')?.[1]
+    /** The address `url` resolved against the page, without a trailing slash; none if no URL. */
+    function resolved(url) {
+      try {
+        return url ? new URL(url, location.href).href.replace(/\/$/, '') : undefined
+      } catch {
+        return undefined
+      }
+    }
+    /**
+     * The set of a store's address (`cube-quad-<n>/geometry.zarr` beside the page, relative or
+     * whole), none for another store.
+     */
+    function setOf(url) {
+      const here = new URL('.', location.href).href
+      const at = resolved(url)
+      if (!at?.startsWith(here)) return undefined
+      return /^cube-quad-(\d+)\/geometry\.zarr$/.exec(at.slice(here.length))?.[1]
+    }
     /** Checks the button of the set `n` (none: no button), the one tab stop of the group. */
     function check(n) {
       const checked = buttons.find((button) => button.dataset.n === n)
@@ -110,29 +125,22 @@
     function choose(button) {
       const result = `cube-quad-${button.dataset.n}/geometry.zarr`
       check(button.dataset.n)
-      const same = viewer.getAttribute('result') === result
+      const same = resolved(viewer.getAttribute('result')) === resolved(result)
       if (same && named) return
       named = true
-      if (same) {
-        // the same `result` set again opens nothing: removed, as the element reads its
-        // attributes once this script is done, then set in a later task (unless another set was
-        // chosen meanwhile)
-        viewer.removeAttribute('result')
-        setTimeout(() => {
-          if (!viewer.hasAttribute('result')) viewer.setAttribute('result', result)
-        })
-      } else {
-        viewer.setAttribute('result', result)
-      }
+      // `result` set to the value it has opens nothing: the viewer opens it again
+      if (same) viewer.reopen()
+      else viewer.setAttribute('result', result)
       const next = new URL(location.href)
       next.searchParams.set('result', result)
       next.search = next.search.replace(/%2C/gi, ',').replace(/%3B/gi, ';').replace(/%3A/gi, ':')
       history.replaceState(null, '', next)
     }
     check(setOf(viewer.getAttribute('result')))
-    // a store opened from the viewer's own form, or one which failed
+    // a store opened from the viewer's own form (or the same, made again), or one which failed
     viewer.addEventListener('open', (event) => {
-      named = false
+      const at = resolved(event.detail[0])
+      named = at !== undefined && at === resolved(viewer.getAttribute('result'))
       check(setOf(event.detail[0]))
     })
     viewer.addEventListener('failed', () => {

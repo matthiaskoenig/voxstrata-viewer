@@ -1447,24 +1447,25 @@ of the same names take them: one value for every panel, `view="3d"`, or one per 
 `view="3d;2d"`), `colour`, `terminals`, `hull` and `segments`, a geometry store's colour, terminals,
 hull and segment budget (as the parameters of the same names take them), `theme` and `autoplay`;
 `live="<url>"`, the folder of the lobule demo's bundle, puts it in live mode, with `workers`, the
-kernel workers at first. It fires `open`, with the URL in `detail[0]`, when a store is opened from
-its own form, `failed`, with the message in `detail[0]`, when a store fails to open or its view
-fails (none is shown; `result` set again to the same URL does not open it again: a page which
-retries removes the attribute and sets it in a later task, once the element has seen it removed, as
-the page of the cube trees does), `vars`, with the variables in `detail[0]`, when the user changes
-them (and once at first when `vars` names variables the store does not have), `pins`, with the
-points in `detail[0]` as `pins` takes them (empty: none), when the user pins or removes one (and
-once at first when points of `pins` are dropped), `slice`, with the slice in `detail[0]`, when the
-user moves it (and once at first when `slice` was beyond the mesh or no slice), and `time`, with the
-time in `detail[0]` as `time` takes it, when the user moves the time or pauses (and once at first
-when `time` was no output time: the one shown, or empty for none), and `view`, `mode`, `cam`,
-`clip`, `side`, `iso`, `plines`, `arrows`, `aop`, `trees`, `vop`, `wtrees`, `edges`, `tags`,
-`vectors`, `flines`, `vstyle`, `vcolour`, `colour`, `terminals` and `hull`, each with its value in
-`detail[0]` as its attribute takes it, when the user chooses the view, the mode, the clip or its
-side, moves the camera (`cam` empty: the default view), sets an iso level (`iso` also when the mode
-opening again sets levels to the default), switches the pressure lines or the flow arrows or sets
-the arrows' opacity, chooses the vessel trees or their opacity, or a panel's edges, tag outlines,
-vectors, flow lines or vessels;
+kernel workers at first. Its method `reopen()` opens the store of `result` again, whatever is shown:
+after it failed, or after its own form opened another (`result` set to the value it has opens
+nothing), as the page of the cube trees does when its set is chosen again. It fires `open`, with the
+URL in `detail[0]`, when a store is opened from its own form, `failed`, with the error it shows in
+`detail[0]`, when a store fails to open or its view fails (none is shown; not for a token asked for,
+nor its field left), `vars`, with the variables in `detail[0]`, when the user changes them (and once
+at first when `vars` names variables the store does not have), `pins`, with the points in
+`detail[0]` as `pins` takes them (empty: none), when the user pins or removes one (and once at first
+when points of `pins` are dropped), `slice`, with the slice in `detail[0]`, when the user moves it
+(and once at first when `slice` was beyond the mesh or no slice), and `time`, with the time in
+`detail[0]` as `time` takes it, when the user moves the time or pauses (and once at first when
+`time` was no output time: the one shown, or empty for none), and `view`, `mode`, `cam`, `clip`,
+`side`, `iso`, `plines`, `arrows`, `aop`, `trees`, `vop`, `wtrees`, `edges`, `tags`, `vectors`,
+`flines`, `vstyle`, `vcolour`, `colour`, `terminals` and `hull`, each with its value in `detail[0]`
+as its attribute takes it, when the user chooses the view, the mode, the clip or its side, moves the
+camera (`cam` empty: the default view), sets an iso level (`iso` also when the mode opening again
+sets levels to the default), switches the pressure lines or the flow arrows or sets the arrows'
+opacity, chooses the vessel trees or their opacity, or a panel's edges, tag outlines, vectors, flow
+lines or vessels;
 `cam`, `iso` and `tags` empty also when another store opens (unless the page gives them with it);
 and once at first for a value it does not know (the one shown). Points, slices, times and views the
 page sets are shown without one. The element holds the viewer in an open shadow root: the page's
