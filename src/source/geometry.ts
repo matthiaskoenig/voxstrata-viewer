@@ -4,8 +4,9 @@
 // v3 consolidated metadata, inline), which zarrita's `withConsolidatedMetadata` reads: the graphs
 // (`graphs/<source>.<tree>`), the terminals (`points/<source>.terminals`) and the names of their
 // data come from it, and no array's metadata is asked for again. Opening reads the geometry: per
-// graph its node positions, its edges and their radii, per terminal set its positions; a datum is
-// read when it is first asked for (`values`), and kept.
+// graph its node positions, its edges and their radii, per terminal set its positions and labels
+// (`label`, a code per terminal, u8 or u32, its names in the array's attribute `label_names`, each
+// the tree of its terminal); a datum is read when it is first asked for (`values`), and kept.
 import * as zarr from 'zarrita'
 import type { Box3 } from '../slice/plane'
 import { readable } from '../ui/format'
@@ -46,11 +47,15 @@ interface Graph {
   nodeData: Map<string, string>
 }
 
-/** A terminal set of the store (`points/<id>`): its positions, labels and data by name. */
+/**
+ * A terminal set of the store (`points/<id>`): its positions, its labels (a code per terminal, the
+ * index of its name in `names`) and its data by name.
+ */
 interface PointSet {
   id: string
   position: Float64Array
-  labels: string[]
+  codes: Uint8Array | Uint32Array
+  names: string[]
   data: Map<string, string>
 }
 
@@ -134,7 +139,7 @@ export async function openGeometrySource(
       ),
     ]),
     ...sets.flatMap((s) =>
-      [...s.data].map(([name, path]) => unitOf(`points/${name}`, path, s.labels.length)),
+      [...s.data].map(([name, path]) => unitOf(`points/${name}`, path, s.codes.length)),
     ),
   ])
   const quantitiesOn = (on: 'edges' | 'nodes' | 'points'): Quantity[] =>
@@ -164,7 +169,7 @@ export async function openGeometrySource(
     if (!units.has(key)) throw new Error(`${href} has no quantity ${key}`)
     if (on === 'points') {
       return concatenated(
-        await Promise.all(sets.map((s) => readOr(root, fail, s.data.get(name), s.labels.length))),
+        await Promise.all(sets.map((s) => readOr(root, fail, s.data.get(name), s.codes.length))),
       )
     }
     const per = await Promise.all(
@@ -315,7 +320,13 @@ async function readGraph(
   }
 }
 
-/** The point set `points/<id>`: its positions and labels, checked, and its data. */
+/** The arrays of a point set which are its geometry and labels, not data. */
+const POINT_ARRAYS = new Set(['position', 'label'])
+
+/**
+ * The point set `points/<id>`: its positions and labels (`label`: a code per point, u8 or u32 with
+ * the units `1`, the names in its attribute `label_names`), checked, and its data.
+ */
 async function readPointSet(
   root: Root,
   fail: Fail,
@@ -323,17 +334,21 @@ async function readPointSet(
   data: (group: string, skip: (name: string) => boolean) => Map<string, string>,
 ): Promise<PointSet> {
   const base = `points/${id}`
-  const group = await zarr.open.v3(root.resolve(base), { kind: 'group' })
-  const { labels } = group.attrs as { labels?: unknown }
-  const position = await whole(root, fail, `${base}/position`, 'float64', [null, 3])
-  if (
-    !Array.isArray(labels) ||
-    !labels.every((label) => typeof label === 'string') ||
-    labels.length !== position.length / 3
-  ) {
-    throw fail(`${base} has no attribute labels, the tree of each of its points`)
+  const path = `${base}/label`
+  const [position, label] = await Promise.all([
+    whole(root, fail, `${base}/position`, 'float64', [null, 3]),
+    zarr.open.v3(root.resolve(path), { kind: 'array' }).catch((error: unknown) => {
+      throw fail(`cannot open ${path}, the tree of each of its points: ${String(error)}`)
+    }),
+  ])
+  const { label_names: names, units } = label.attrs as { label_names?: unknown; units?: unknown }
+  if (!Array.isArray(names) || !names.every((name): name is string => typeof name === 'string')) {
+    throw fail(`${path} has no attribute label_names, the names of its codes`)
   }
-  return { id, position, labels, data: data(base, (name) => name === 'position') }
+  if (units !== '1') throw fail(`${path} has the units ${JSON.stringify(units)}, not "1"`)
+  const P = position.length / 3
+  const codes = await whole(root, fail, path, label.is('uint8') ? 'uint8' : 'uint32', [P])
+  return { id, position, codes, names, data: data(base, (name) => POINT_ARRAYS.has(name)) }
 }
 
 /** The edges of every graph, in their order, each by its tree (the trees in their order). */
@@ -359,7 +374,10 @@ function vesselsOf(graphs: Graph[]): Vessels {
   return { start, end, radius, tree, trees }
 }
 
-/** The terminals of every set, in their order, each by the tree its label names. */
+/**
+ * The terminals of every set, in their order, each by the tree its label names; a code past the
+ * names, or a name of no tree, is refused.
+ */
 function terminalsOf(
   sets: PointSet[],
   trees: string[],
@@ -370,11 +388,18 @@ function terminalsOf(
   const tree = new Uint32Array(position.length / 3)
   let k = 0
   for (const s of sets) {
-    for (const [p, label] of s.labels.entries()) {
-      const t = trees.indexOf(label)
+    const treeOf = s.names.map((name) => trees.indexOf(name))
+    for (const [p, code] of s.codes.entries()) {
+      const t = treeOf[code]
+      if (t === undefined) {
+        throw fail(
+          `points/${s.id}/label: terminal ${String(p)} has the code ${String(code)}, past its ` +
+            `${String(s.names.length)} names`,
+        )
+      }
       if (t < 0) {
         throw fail(
-          `points/${s.id}: terminal ${String(p)} has the label ${JSON.stringify(label)}, ` +
+          `points/${s.id}: terminal ${String(p)} has the label ${JSON.stringify(s.names[code])}, ` +
             `none of the trees ${trees.join(', ') || '(no graphs)'}`,
         )
       }

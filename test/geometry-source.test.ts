@@ -166,11 +166,22 @@ describe('the geometry source of the golden store', () => {
     if (!terminals) throw new Error('no terminals')
     expect(terminals.position.length).toBe(44 * 3)
     expect([...terminals.position]).toEqual([...(await golden('points/trees.terminals/position'))])
+    // each by the tree its label names: a code per terminal, the names in `label_names`
     const root = await readRootJson(goldenDir(CASE))
-    const labels = root.consolidated_metadata?.metadata['points/trees.terminals']?.attributes
-      ?.labels as string[]
-    expect(labels.length).toBe(44)
+    const listed = root.consolidated_metadata?.metadata
+    expect(listed?.['points/trees.terminals']?.attributes).not.toHaveProperty('labels')
+    const names = listed?.['points/trees.terminals/label']?.attributes?.label_names as string[]
+    expect(names).toEqual(['A', 'B', 'P', 'V'])
+    const label = zarr
+      .root(new FileSystemStore(goldenDir(CASE)))
+      .resolve('points/trees.terminals/label')
+    const array = await zarr.open.v3(label, { kind: 'array' })
+    if (!array.is('uint8')) throw new Error(`the labels are ${array.dtype}`)
+    const labels = [...(await zarr.get(array)).data].map((code) => names[code])
+    expect(labels).toHaveLength(44)
     expect([...terminals.tree].map((t) => source.vessels?.trees[t])).toEqual(labels)
+    // the label is no datum of the terminals
+    expect(terminals.quantities.map((q) => q.name)).not.toContain('label')
     expect(new Set(terminals.tree)).toEqual(new Set([0, 1, 2, 3]))
     // the design flows of the terminals, finite at each
     expect(terminals.quantities).toContainEqual({
@@ -242,13 +253,36 @@ describe('the geometry stores refused or empty', () => {
     )
   })
 
+  /** The names of the terminals' label codes of `root`, to change. */
+  const labelNames = (root: RootJson) =>
+    root.consolidated_metadata?.metadata['points/trees.terminals/label']?.attributes
+      ?.label_names as string[]
+
   test('a_terminal_of_no_tree_is_refused_naming_its_label', async () => {
     const url = await changed('label', (root) => {
-      const group = root.consolidated_metadata?.metadata['points/trees.terminals']
-      const labels = group?.attributes?.labels as string[]
-      labels[7] = 'Q'
+      labelNames(root)[2] = 'Q'
     })
-    await expect(openStore(url)).rejects.toThrow(/terminal 7 .*label "Q"/)
+    await expect(openStore(url)).rejects.toThrow(
+      /terminal \d+ has the label "Q", none of the trees/,
+    )
+  })
+
+  test('a_label_code_past_the_names_is_refused', async () => {
+    // the venous terminals' code 3, of three names
+    const url = await changed('code', (root) => {
+      labelNames(root).pop()
+    })
+    await expect(openStore(url)).rejects.toThrow(
+      /points\/trees\.terminals\/label: terminal \d+ has the code 3, past its 3 names/,
+    )
+  })
+
+  test('a_terminal_set_without_the_names_of_its_labels_is_refused', async () => {
+    const url = await changed('unnamed', (root) => {
+      const label = root.consolidated_metadata?.metadata['points/trees.terminals/label']
+      delete label?.attributes?.label_names
+    })
+    await expect(openStore(url)).rejects.toThrow(/label has no attribute label_names/)
   })
 
   test('a_store_without_graphs_and_points_has_no_vessels_and_no_terminals', async () => {
