@@ -116,11 +116,11 @@ which the tubes of the 100000 set's one tree (200,001 segments, 61 ms paced) mis
   the 10000 set's tubes lags behind the pointer by about 200 ms, the 100000 set's by seconds. A
   frame drawn only once the GPU has done the one before (at most one in flight) would keep the
   picture with the pointer at the GPU's own rate.
-- **The budget holds at a device-pixel ratio of 1 only:** the tubes are traced per pixel, and every
-  number here was measured at a ratio of 1 (1280 x 800 CSS px). At a ratio of 2 (most laptops, the
-  typical home of an integrated GPU) a frame has four times the pixels, so the 50,000 segments are
-  not established there; measure at a ratio of 2, and consider a budget scaled by the ratio
-  squared.
+- **The budget is measured at a device-pixel ratio of 1 only:** the tubes are traced per pixel,
+  and every number here was measured at a ratio of 1 (1280 x 800 CSS px). At a ratio of 2 (most
+  laptops, the typical home of an integrated GPU) a frame has four times the pixels, so the 50,000
+  segments are not established there; measure at a ratio of 2, and consider a budget scaled by the
+  ratio squared.
 - **The tubes of many segments** need a level of detail (thin tubes far away drawn as lines, or a
   depth pass before the tracing) to turn within 33 ms above about 80,000 segments.
 - **The terminals' tubes are found in lines too** (`terminalTubes`, 0.36 s of the 100000 set's
