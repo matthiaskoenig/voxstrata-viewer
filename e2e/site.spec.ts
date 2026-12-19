@@ -11,16 +11,18 @@
 // outlines. The page of the voxel example (docs/showcase/voxel) is the one viewer on a result/5
 // store: it opens its run in the 3D view's volume with its record, and a store of another origin by
 // `?result=`. The page of the cube trees (docs/showcase/trees) opens a geometry store, its set of
-// 1000 trees, coloured by tree with the terminals and the hull, and the choice of the set opens
-// another.
+// 1000 terminals per tree, coloured by tree with the terminals and the hull; the choice of the set
+// (a click, or the arrow keys of its radio group) opens another, keeping the colour and the
+// terminals, and goes into the URL, which a reload or a link opens again with its set checked.
 //
 // The stores: the golden stores of the pinned @voxstrata/contract (fem-2d-lobule, fem-3d-lobule,
-// fem-vessels and voxel-vessels), or the showcase's stores of showcase.lock.json, which
-// `node scripts/showcase.mjs <dir>` fetches and VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names, by the
-// page of the lock (VOXSTRATA_VIEWER_SITE_APP_STORE, ..._APP3D_STORE, ..._VESSELS_STORE,
-// ..._VOXEL_STORE, each a result.zarr; ..._TREES_STORE the folder of the page's sets, <name>/geometry.zarr),
-// as the docs workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as
-// GitHub Pages serves a project site.
+// fem-vessels, voxel-vessels, and geometry-cube-quad as three sets of the trees page), or the
+// showcase's stores of showcase.lock.json, which `node scripts/showcase.mjs <dir>` fetches and
+// VOXSTRATA_VIEWER_SITE_<PAGE>_STORE names, by the page of the lock
+// (VOXSTRATA_VIEWER_SITE_APP_STORE, ..._APP3D_STORE, ..._VESSELS_STORE, ..._VOXEL_STORE, each a
+// result.zarr; ..._TREES_STORE the folder of the page's sets, <name>/geometry.zarr), as the docs
+// workflow tests the site it deploys. The site is served under /voxstrata-viewer/, as GitHub Pages
+// serves a project site.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -49,7 +51,7 @@ function storeOf(page: string, golden: GoldenCase): string {
   return named !== undefined && named !== '' ? named : join(goldenDir(golden), 'result.zarr')
 }
 /** The sets of the page of the cube trees which the test site holds (each the golden store). */
-const TREES_SETS = ['cube-quad-1000', 'cube-quad-10']
+const TREES_SETS = ['cube-quad-1000', 'cube-quad-100', 'cube-quad-10']
 /** The walls of the block of the vessel tree example. */
 const VESSELS_WALLS = ['A_terminal', 'P_terminal', 'V_terminal', 'block']
 /** The time (s) the vessel tree example's page opens its store at. */
@@ -531,42 +533,126 @@ test('the cube trees page opens its set and switches to another', async ({ page 
   await expect(page).toHaveTitle('Cube trees - voxstrata-viewer')
   await expect(page.locator('body > header h1')).toHaveText('Viewer, cube trees')
   expect(await linkTarget(page, 'about the cube trees')).toBe(siteUrl(page, '#the-cube-trees'))
-  // the set of 1000 trees, coloured by tree, with its terminals by tree and its hull
+  // the set of 1000 terminals per tree, coloured by tree, with its terminals by tree and its hull
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
   await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
   await expect(viewer).toHaveAttribute('data-busy', 'false')
-  const title = page.locator('.geometry-view h1')
-  await expect(title).toHaveAttribute('title', /\/trees\/cube-quad-1000\/geometry\.zarr\/?$/)
-  await expect(page.locator('select[name="colour"]')).toHaveValue('tree')
-  await expect(page.locator('select[name="terminals"]')).toHaveValue('1')
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-1000'))
+  const colour = page.locator('select[name="colour"]')
+  const terminals = page.locator('select[name="terminals"]')
+  await expect(colour).toHaveValue('tree')
+  await expect(terminals).toHaveValue('1')
   await expect(page.locator('input[name="hull"]')).toBeChecked()
-  const sets = page.getByRole('radiogroup', { name: 'Trees' })
+  const sets = page.getByRole('radiogroup', { name: 'Terminals per tree' })
   await expect(sets.getByRole('radio')).toHaveText(['10', '100', '1000', '10000', '100000'])
-  await expect(sets.getByRole('radio', { name: '1000', exact: true })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['1000'], stops: ['1000'] })
+  // the page's own set stays out of the URL
+  expect(new URL(page.url()).searchParams.get('result')).toBeNull()
   // tubes are drawn: much of the canvas is not the background (its top left)
-  const png = PNG.sync.read(await page.locator('.geometry-view canvas').screenshot())
+  const png = PNG.sync.read(await page.locator('.geometry-view canvas[role="img"]').screenshot())
   const bg = png.data.subarray(0, 3).join()
   let drawn = 0
   for (let k = 0; k < png.data.length; k += 4) {
     if (png.data.subarray(k, k + 3).join() !== bg) drawn++
   }
   expect(drawn / (png.width * png.height)).toBeGreaterThan(0.01)
-  // the set of 10 trees opens, the colour and the terminals kept
+  // coloured by the flows, the terminals by their pressure: kept as the set of 10 opens
+  await colour.selectOption('flows')
+  await terminals.selectOption('pressure')
+  await expect(page.locator('[data-legend="edges"] .bar')).toHaveCount(1)
+  await expect(page.locator('[data-legend="terminals"] .bar')).toHaveCount(1)
+  await expect.poll(() => param(page, 'colour')).toBe('flows')
+  await expect.poll(() => param(page, 'terminals')).toBe('pressure')
   await sets.getByRole('radio', { name: '10', exact: true }).click()
-  await expect(title).toHaveAttribute('title', /\/trees\/cube-quad-10\/geometry\.zarr\/?$/)
-  await expect(sets.getByRole('radio', { name: '10', exact: true })).toHaveAttribute(
-    'aria-checked',
-    'true',
+  // the set in the URL, as the viewer's form puts a store it opens
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect(colour).toHaveValue('flows')
+  await expect(terminals).toHaveValue('pressure')
+  await expect(page.locator('[data-legend="edges"] .heading')).toHaveText('flows (mL/min)')
+  await expect(page.locator('[data-legend="terminals"] .heading')).toHaveText(
+    'terminal pressure (mmHg)',
   )
-  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
-  await expect(viewer).toHaveAttribute('data-busy', 'false')
-  await expect(page.locator('select[name="colour"]')).toHaveValue('tree')
-  await expect(page.locator('select[name="terminals"]')).toHaveValue('1')
+  await expect(page.locator('[data-legend="edges"] .bar')).toHaveCount(1)
+  await expect(page.locator('[data-legend="terminals"] .bar')).toHaveCount(1)
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:flows', { timeout: 60_000 })
+  // the camera turned (a drag): a reload opens the set of 10 with its colour and camera
+  const canvas = page.locator('.geometry-view canvas[role="img"]')
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('the canvas has no box')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 30, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(() => param(page, 'cam')).toMatch(/^[-\d.]+(,[-\d.]+){5}$/)
+  const cam = param(page, 'cam')
+  await page.reload()
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:flows', { timeout: 60_000 })
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect(colour).toHaveValue('flows')
+  await expect(terminals).toHaveValue('pressure')
+  expect(param(page, 'cam')).toBe(cam)
+  expect(param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
 })
+
+test('the cube trees page checks the set of its link and moves the choice by the keys', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${server.url}voxstrata-viewer/showcase/trees/?result=cube-quad-10/geometry.zarr`)
+  const viewer = page.locator('.viewer')
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  const sets = page.getByRole('radiogroup', { name: 'Terminals per tree' })
+  // the one tab stop of the group: its set checked
+  await sets.getByRole('radio', { name: '10', exact: true }).focus()
+  // an arrow moves the choice to the next set and opens it
+  await page.keyboard.press('ArrowRight')
+  await expect(sets.getByRole('radio', { name: '100', exact: true })).toBeFocused()
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['100'], stops: ['100'] })
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-100/geometry.zarr')
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-100'))
+  // back, on again, and Home: the first set
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['100'], stops: ['100'] })
+  await page.keyboard.press('Home')
+  await expect(sets.getByRole('radio', { name: '10', exact: true })).toBeFocused()
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10'], stops: ['10'] })
+  await expect.poll(() => param(page, 'result')).toBe('cube-quad-10/geometry.zarr')
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10'))
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+})
+
+/** The title of the cube trees page's geometry view, whose tooltip is the store's address. */
+const storeOfTrees = (page: Page) => page.locator('.geometry-view h1')
+
+/** The address of the set `name` of the cube trees page, as the view's title holds it. */
+const setUrl = (name: string) => new RegExp(`/trees/${name}/geometry\\.zarr/?$`)
+
+/** The parameter `name` of the page's URL. */
+const param = (page: Page, name: string) => new URL(page.url()).searchParams.get(name)
+
+/** The sets checked of the cube trees page, and those a tab stops at (each by its button). */
+async function setChecked(page: Page): Promise<{ checked: string[]; stops: string[] }> {
+  return page.evaluate(() => {
+    const buttons = [...document.querySelectorAll<HTMLElement>('.sets [role="radio"]')]
+    const of = (keep: (b: HTMLElement) => boolean) =>
+      buttons.filter(keep).map((b) => b.textContent.trim())
+    return {
+      checked: of((b) => b.getAttribute('aria-checked') === 'true'),
+      stops: of((b) => b.tabIndex === 0),
+    }
+  })
+}
 
 /** The view the voxel example's page opens its store in, as `?view=` and `?mode=` take it. */
 const VOXEL_VIEW = '&view=3d&mode=volume'

@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Cube trees - voxstrata-viewer</title>
-  <meta name="description" content="voxstrata-viewer on the cube trees: the vessel trees grown into a cube of tissue, from 10 to 100000 of them, as tubes coloured by tree, with their terminals and the cube's hull.">
+  <meta name="description" content="voxstrata-viewer on the cube trees: four vessel trees grown into a cube of tissue, with 10 to 100000 terminals each, as tubes coloured by tree, with their terminals and the cube's hull.">
   <!--
     The viewer's page of the site on the cube trees: the page of docs/showcase/vessels with the
     stores beside it, <name>/geometry.zarr for each of the sets cube-quad-10, -100, -1000, -10000
     and -100000 (geometry/1 stores of `voxstrata import`, pinned in showcase.lock.json, which the
     docs workflow downloads from a release of voxstrata; scripts/bundle.sh assembles the folder),
-    with the same colour scheme and styles, ../page.js and ../page.css. It opens the set of 1000
-    trees, coloured by tree, with the terminals by tree and the hull outlined; the choice of the
-    set in the header sets the element's `result`, which keeps the colour and the terminals where
-    the next set holds them. URL parameters: those of the page of docs/showcase/app3d
-    (docs/index.md), `?result=<name>/geometry.zarr` another set or store.
+    with the same colour scheme and styles, ../page.js and ../page.css. Each set holds the same
+    four trees (A, B, P and V), n terminals each. It opens the set of 1000, coloured by tree, with
+    the terminals by tree and the hull outlined; the choice of the set in the header (a radio
+    group: the arrow keys, Home and End move the choice) sets the element's `result`, which keeps
+    the colour and the terminals where the next set holds them, and writes it into the URL as
+    `?result=`, so that a reload or a link opens that set with the view chosen; the set of the
+    store open is checked, none for another store. URL parameters: those of the page of
+    docs/showcase/app3d (docs/index.md), `?result=<name>/geometry.zarr` another set or store.
   -->
   <script src="../page.js"></script>
   <link rel="stylesheet" href="../page.css">
@@ -24,7 +27,8 @@
   <link rel="apple-touch-icon" href="../../assets/brand/voxstrata-viewer/apple-touch-icon.png">
   <link rel="manifest" href="../../assets/brand/voxstrata-viewer/site.webmanifest">
   <style>
-    /* The set of trees: a row of buttons in the header's line, on the page's tokens. */
+    /* The set, by its terminals per tree: a row of buttons in the header's line, on the page's
+       tokens. */
     .sets { display: flex; align-items: baseline; gap: 6px; margin-left: auto; }
     .sets > span { color: var(--fg-soft); }
     .sets [role="radiogroup"] {
@@ -46,6 +50,11 @@
     .sets button:hover { background: var(--line); }
     .sets button[aria-checked="true"] { background: var(--accent); color: var(--bg); }
     .sets button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    /* the set checked has the focus (the group's one tab stop): a ring of the page's background */
+    .sets button[aria-checked="true"]:focus-visible {
+      outline-color: var(--bg);
+      outline-offset: -4px;
+    }
     @media (max-width: 719px) { .sets { margin-left: 0; margin-top: 4px; } }
   </style>
   <script type="module" src="viewer/voxstrata-viewer.js"></script>
@@ -58,7 +67,7 @@
     </h1>
     <p>vessel trees grown into a cube of tissue, tubes coloured by tree - <a href="../../#the-cube-trees">about the cube trees</a></p>
     <div class="sets">
-      <span id="sets-label">Trees</span>
+      <span id="sets-label">Terminals per tree</span>
       <div role="radiogroup" aria-labelledby="sets-label">
         <button type="button" role="radio" aria-checked="false" data-n="10">10</button>
         <button type="button" role="radio" aria-checked="false" data-n="100">100</button>
@@ -71,16 +80,57 @@
   <voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" terminals="1" hull="1">
     <p class="fallback">The viewer did not load. This copy of the site has no viewer build: scripts/bundle.sh, the page trees.</p>
   </voxstrata-viewer>
-  <script>
-    // the set's button sets the element's result; the element keeps colour and terminals
+  <script type="module">
+    // After the viewer's module (a module runs in the document's order), which has set the
+    // element's result of `?result=`: the set of the store open is checked; a set chosen opens
+    // (the element keeps the colour and the terminals) and goes into the URL, as the viewer's form
+    // puts a store it opens; a radio group, one tab stop on the set checked (else the first), the
+    // arrow keys, Home and End moving the choice.
     const viewer = document.querySelector('voxstrata-viewer')
-    const buttons = [...document.querySelectorAll('.sets button')]
-    for (const button of buttons) {
-      button.addEventListener('click', () => {
-        viewer.setAttribute('result', `cube-quad-${button.dataset.n}/geometry.zarr`)
-        for (const other of buttons) other.setAttribute('aria-checked', String(other === button))
-      })
+    const buttons = [...document.querySelectorAll('.sets [role="radio"]')]
+    /** The set of a store's address (`cube-quad-<n>/geometry.zarr`), none for another store. */
+    const setOf = (result) =>
+      /^(?:\.\/)?cube-quad-(\d+)\/geometry\.zarr\/?$/.exec(result ?? '')?.[1]
+    /** Checks the button of the set `n` (none: no button), the one tab stop of the group. */
+    function check(n) {
+      const checked = buttons.find((button) => button.dataset.n === n)
+      for (const button of buttons) {
+        button.setAttribute('aria-checked', String(button === checked))
+        button.tabIndex = button === (checked ?? buttons[0]) ? 0 : -1
+      }
     }
+    /** Opens the set of `button` and puts it into the URL, as the viewer puts what it opens. */
+    function choose(button) {
+      const result = `cube-quad-${button.dataset.n}/geometry.zarr`
+      check(button.dataset.n)
+      if (viewer.getAttribute('result') === result) return
+      viewer.setAttribute('result', result)
+      const next = new URL(location.href)
+      next.searchParams.set('result', result)
+      next.search = next.search.replace(/%2C/gi, ',').replace(/%3B/gi, ';').replace(/%3A/gi, ':')
+      history.replaceState(null, '', next)
+    }
+    check(setOf(viewer.getAttribute('result')))
+    // a store opened from the viewer's own form
+    viewer.addEventListener('open', (event) => check(setOf(event.detail[0])))
+    for (const button of buttons) button.addEventListener('click', () => choose(button))
+    const MOVES = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+    document.querySelector('.sets [role="radiogroup"]').addEventListener('keydown', (event) => {
+      const at = buttons.indexOf(document.activeElement)
+      if (at < 0 || event.altKey || event.ctrlKey || event.metaKey) return
+      const to =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? buttons.length - 1
+            : event.key in MOVES
+              ? (at + MOVES[event.key] + buttons.length) % buttons.length
+              : undefined
+      if (to === undefined) return
+      event.preventDefault()
+      buttons[to].focus()
+      choose(buttons[to])
+    })
   </script>
 </body>
 </html>
