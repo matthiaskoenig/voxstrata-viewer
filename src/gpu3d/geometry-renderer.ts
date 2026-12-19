@@ -1,18 +1,20 @@
 // The renderer of a geometry (a geometry/1 store's vessel trees, their terminals and the hull they
 // fill) without a mesh or times: on the device the renderers of the page share, into a canvas of
 // its own. One pass per frame into a multisampled target (`SAMPLES`, resolved into the canvas) with
-// a depth (`DEPTH_FORMAT`), every draw depth tested: the trees as the 3D view's lit tubes (tubes.ts,
-// whole, each segment one band in its colour) or as the voxel view's lines (`VesselPass`, each
-// segment in its colour), or not at all; the terminals as dots of `DOT_PX` device px (points.ts;
-// while the tubes are drawn, out of the tubes which end there: `terminalTubes`);
-// the hull's 12 edges in `HULL_GREY` (a `VesselPass` of its own). The tubes and the dots are drawn
-// relative to the box's centre, as the 3D view draws its mesh; the lines in um, through the same
-// camera moved there.
+// a depth (`DEPTH_FORMAT`), every draw depth tested: the trees as the 3D view's lit tubes
+// (tubes.ts, whole, each segment one band in its colour) or as the voxel view's lines
+// (`VesselPass`, each segment in its colour), or not at all; the terminals of the trees shown as
+// dots of `DOT_CSS_PX` CSS px in a darker ring (points.ts; while the tubes are drawn, out of the
+// tubes which end there: `terminalTubes`, found once per terminals and vessels); the hull's 12
+// edges in `HULL_GREY` (a `VesselPass` of its own). The tubes and the dots are drawn relative to
+// the box's centre, as the 3D view draws its mesh; the lines in um, through the same camera moved
+// there.
 //
 // What a style draws is put on the device when a frame first draws it, and kept: so a geometry
 // shown as lines never makes its tubes. New colours of the same trees write the tubes' colours
 // alone. A frame does no work in proportion to the segments: their trees shown are a mask the
-// tubes read, and the lines (which hold only the trees shown) are made again on a change of them.
+// tubes and the dots read, and the lines (which hold only the trees shown) are made again on a
+// change of them.
 import {
   canvasFormat,
   configure,
@@ -35,7 +37,7 @@ import {
   VesselPass,
 } from '../../voxel/gpu/vessel-pass'
 import { eye, FOV_Y, invertMatrix, projMatrix, viewMatrix, type Orbit, type Vec3 } from './orbit'
-import { PointPass, type PointTubes } from './points'
+import { NO_TREE, PointPass, type PointTubes } from './points'
 import { DEPTH_FORMAT } from './surface-pass'
 import { TubePass, VesselState, type TubeFrame } from './tubes'
 
@@ -56,16 +58,22 @@ export interface GeometryRenderer {
   setTrees(shown: readonly string[]): void
   /**
    * The terminals at `position` (`[P, 3]` um; none: no terminals), each in its colour of
-   * `colours` (RGBA8 as `setVessels`'); none: all in the neutral colour (geometry-colour.ts `NEUTRAL`).
+   * `colours` (RGBA8 as `setVessels`'; none: all in geometry-colour.ts `NEUTRAL`), each of its
+   * tree of `tree` (its index in the vessels' trees: shown while that tree is, as its tubes; none:
+   * shown whatever the trees shown).
    */
-  setTerminals(position: Float64Array | undefined, colours: Uint32Array | undefined): void
+  setTerminals(
+    position: Float64Array | undefined,
+    colours: Uint32Array | undefined,
+    tree?: Uint32Array,
+  ): void
   /** The hull outlined (its 12 edges in `HULL_GREY`); none: no outline. */
   setHull(box: Box3 | undefined): void
   /** A frame with what is set; resolves once the GPU has drawn it. */
   draw(): Promise<void>
   /**
    * The last frame: its time (ms from the start of its work to the GPU having done it), the
-   * segments of the trees shown in the style drawn, and the terminals drawn.
+   * segments of the trees shown in the style drawn, and the terminals drawn (of the trees shown).
    */
   stats(): { frameMs: number; segments: number; points: number }
   on(event: GeometryRendererEvent, fn: () => void): () => void
@@ -119,6 +127,7 @@ interface Gpu {
     | {
         position: Float64Array | undefined
         colours: Uint32Array | undefined
+        tree: Uint32Array | undefined
         tubes: PointTubes | undefined
         centre: Vec3
       }
@@ -138,11 +147,23 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
   private treeColours: { of: Vessels; colours: Uint32Array } | undefined
   private style: GeometryStyle = 'tubes'
   private shown: readonly string[] | undefined
-  private terminals: { position: Float64Array | undefined; colours: Uint32Array | undefined } = {
-    position: undefined,
-    colours: undefined,
-  }
+  private terminals: {
+    position: Float64Array | undefined
+    colours: Uint32Array | undefined
+    tree: Uint32Array | undefined
+  } = { position: undefined, colours: undefined, tree: undefined }
+  /** The terminals of the trees shown, and what they were counted of. */
+  private pointsShown:
+    | {
+        position: Float64Array | undefined
+        tree: Uint32Array | undefined
+        mask: number
+        count: number
+      }
+    | undefined
   private hull: Box3 | undefined
+  /** Device px per CSS px of the canvas. */
+  private ratio = 1
   /** The trees as tubes: whole (no box cuts them), their bands the segments' colours. */
   private readonly state = new VesselState()
   /** Counts the changes of the vessels and their colours, which the tubes are made of. */
@@ -206,15 +227,29 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     this.shown = [...shown]
   }
 
-  setTerminals(position: Float64Array | undefined, colours: Uint32Array | undefined): void {
+  setTerminals(
+    position: Float64Array | undefined,
+    colours: Uint32Array | undefined,
+    tree?: Uint32Array,
+  ): void {
     const n = position ? Math.floor(position.length / 3) : 0
     if (colours && colours.length !== n) {
       throw new Error(`${String(colours.length)} colours for ${String(n)} terminals`)
     }
-    this.terminals = { position, colours }
+    // no terminals: of no trees
+    const trees = position && tree
+    if (trees && trees.length !== n) {
+      throw new Error(`${String(trees.length)} trees for ${String(n)} terminals`)
+    }
+    this.terminals = { position, colours, tree: trees }
   }
 
   setHull(box: Box3 | undefined): void {
+    const now = this.hull
+    // the same box: kept, so that it is not put on the device again
+    const same = (a: Box3, b: Box3) =>
+      [0, 1, 2].every((k) => a.min[k as 0] === b.min[k as 0] && a.max[k as 0] === b.max[k as 0])
+    if (box && now && same(box, now)) return
     this.hull = box && { min: [...box.min], max: [...box.max] }
   }
 
@@ -250,7 +285,8 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
 
   /** Follows the canvas size: its backing store in device px, then a frame. */
   async watch(canvas: HTMLCanvasElement): Promise<void> {
-    this.unwatch = await watchSize(canvas, () => {
+    this.unwatch = await watchSize(canvas, ({ width, deviceWidth }) => {
+      this.ratio = width > 0 ? deviceWidth / width : devicePixelRatio
       this.emit('resize')
       void this.draw()
     })
@@ -286,9 +322,10 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
 
   /**
    * Puts on the device what this frame draws and is not there yet (or changed): the trees in the
-   * style drawn, the hull, the terminals. Returns the segments of the trees shown drawn.
+   * style drawn, the hull, the terminals. Returns the segments and the terminals of the trees
+   * shown drawn.
    */
-  private sync(gpu: Gpu): number {
+  private sync(gpu: Gpu): { segments: number; points: number } {
     const centre = this.centre
     const sameCentre = (c: Vec3 | undefined) => c?.every((v, a) => v === centre[a]) === true
     const mask = this.mask()
@@ -317,20 +354,38 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
       gpu.hull.set(this.hull && hullEdges(this.hull), this.hull && HULL_COLOURS)
       gpu.hullOf = { box: this.hull }
     }
-    const { position, colours } = this.terminals
+    const { position, colours, tree } = this.terminals
     const tubes = position && this.vessels && this.tubesOf(position, this.vessels)
     const points = gpu.pointsOf
     if (
       !points ||
       points.position !== position ||
       points.colours !== colours ||
+      points.tree !== tree ||
       points.tubes !== tubes ||
       !sameCentre(points.centre)
     ) {
-      gpu.points.set(position, colours, centre, tubes)
-      gpu.pointsOf = { position, colours, tubes, centre }
+      gpu.points.set(position, colours, centre, tubes, tree)
+      gpu.pointsOf = { position, colours, tree, tubes, centre }
     }
-    return segments
+    return { segments, points: this.terminalsOfTrees(mask) }
+  }
+
+  /** The terminals of the trees shown: counted again for other terminals or other trees. */
+  private terminalsOfTrees(mask: number): number {
+    const { position, tree } = this.terminals
+    const kept = this.pointsShown
+    if (kept && kept.position === position && kept.tree === tree && kept.mask === mask) {
+      return kept.count
+    }
+    const n = position ? Math.floor(position.length / 3) : 0
+    let count = n
+    if (tree && mask !== ALL_TREES) {
+      count = 0
+      for (const t of tree) if (t === NO_TREE || treeShown(mask, t)) count++
+    }
+    this.pointsShown = { position, tree, mask, count }
+    return count
   }
 
   /** The tubes of the trees shown: counted again for other tubes or other trees. */
@@ -344,7 +399,7 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     return count
   }
 
-  /** The tubes which end at each terminal (`terminalTubes`): found once per terminals and vessels. */
+  /** The tubes which end at each terminal (`terminalTubes`): found once per terminals, vessels. */
   private tubesOf(position: Float64Array, vessels: Vessels): PointTubes {
     const kept = this.ends
     if (kept?.position === position && kept.vessels === vessels) return kept.tubes
@@ -370,7 +425,7 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     // lost: the waiting requests are served once the device is back and drawn again
     if (!gpu || this.loop.destroyed) return
     const done = this.loop.take()
-    const segments = this.sync(gpu)
+    const { segments, points } = this.sync(gpu)
     const texture = this.context.getCurrentTexture()
     const { width, height } = texture
     const { target, depth } = attachments(gpu, texture)
@@ -401,12 +456,20 @@ class WebGPUGeometryRenderer implements GeometryRenderer {
     if (tubes) gpu.tubes.encode(pass)
     // um per device px at 1 um from the eye: the height spans the field of view
     const spread = (2 * Math.tan(FOV_Y / 2)) / height
-    gpu.points.draw(pass, frame.local, [width, height], frame.tubes.eye, spread, tubes)
+    gpu.points.draw(
+      pass,
+      frame.local,
+      [width, height],
+      this.ratio,
+      frame.tubes.eye,
+      spread,
+      tubes,
+      this.mask(),
+    )
     if (this.style === 'lines') gpu.lines.draw(pass, frame.world, EVERYWHERE, true)
     gpu.hull.draw(pass, frame.world, EVERYWHERE, true)
     pass.end()
     gpu.device.queue.submit([encoder.finish()])
-    const points = gpu.points.count
     void this.loop.submitted(gpu.device, done).then((ok) => {
       if (ok) this.drawn = { frameMs: performance.now() - started, segments, points }
     })

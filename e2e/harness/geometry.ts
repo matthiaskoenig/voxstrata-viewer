@@ -10,6 +10,7 @@ import {
   type GeometryStyle,
 } from '../../src/gpu3d/geometry-renderer'
 import { defaultOrbit, projMatrix, viewMatrix, type Orbit, type Vec3 } from '../../src/gpu3d/orbit'
+import { RING_SHADE } from '../../src/gpu3d/points'
 import { treeColour } from '../../src/gpu3d/tubes'
 import type { Box3 } from '../../src/slice/plane'
 import { openGeometrySource } from '../../src/source/geometry'
@@ -20,7 +21,7 @@ import { edgeColours, NEUTRAL, pointColours } from '../../src/ui/geometry-colour
 export interface GeometryHarness {
   /**
    * Opens the store at `url` and draws it whole: its trees by tree, its terminals (in the neutral
-   * colour), its hull, seen framed on the hull; its box and hull.
+   * colour, each of its tree), its hull, seen framed on the hull; its box and hull.
    */
   open(url: string): Promise<{ box: Box3; hull: Box3 | undefined; trees: string[] }>
   /** The style of the trees, then draws. */
@@ -49,7 +50,10 @@ export interface GeometryHarness {
   }
   /** The trees shown, then draws. */
   trees(shown: string[]): Promise<void>
-  /** The terminals shown (`neutral`: in the neutral colour; `tree`: by tree) or not, then draws. */
+  /**
+   * The terminals shown (`neutral`: in the neutral colour; `tree`: by tree), each of its tree, or
+   * not, then draws.
+   */
   terminals(how: 'off' | 'neutral' | 'tree'): Promise<void>
   /** The hull shown or not, then draws. */
   hull(on: boolean): Promise<void>
@@ -59,9 +63,14 @@ export interface GeometryHarness {
   orbit(): Orbit
   /**
    * The colours the renderer draws, sRGB bytes: each tree's (by its name), the terminals' without
-   * colours of their own, the hull's.
+   * colours of their own and their rings', the hull's.
    */
-  palette(): { trees: Record<string, number[]>; neutral: number[]; hull: number[] }
+  palette(): {
+    trees: Record<string, number[]>
+    neutral: number[]
+    ring: number[]
+    hull: number[]
+  }
   /** The renderer's stats of its last frame. */
   stats(): { frameMs: number; segments: number; points: number }
   /** The CSS px of the canvas where each point (um) is drawn. */
@@ -94,7 +103,7 @@ window.geometry = {
     renderer ??= await createGeometryRenderer(canvas)
     renderer.setBox(source.box)
     renderer.setVessels(source.vessels, undefined)
-    renderer.setTerminals(source.terminals?.position, undefined)
+    renderer.setTerminals(source.terminals?.position, undefined, source.terminals?.tree)
     renderer.setHull(source.hull)
     camera = defaultOrbit(source.hull ?? source.box, canvas.clientWidth / canvas.clientHeight)
     renderer.setOrbit(camera)
@@ -151,7 +160,7 @@ window.geometry = {
       how === 'tree' && terminals
         ? pointColours(terminals.tree, trees, undefined, [0, 1], false, 'viridis')
         : undefined
-    renderer.setTerminals(how === 'off' ? undefined : terminals?.position, colours)
+    renderer.setTerminals(how === 'off' ? undefined : terminals?.position, colours, terminals?.tree)
     await renderer.draw()
   },
   async hull(on) {
@@ -175,6 +184,7 @@ window.geometry = {
     return {
       trees: Object.fromEntries(trees.map((name) => [name, [...treeColour(name, trees)]])),
       neutral: rgb(NEUTRAL),
+      ring: rgb(NEUTRAL).map((c) => Math.round(c * RING_SHADE)),
       hull: rgb(HULL_GREY),
     }
   },

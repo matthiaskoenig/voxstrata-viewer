@@ -1,6 +1,9 @@
 // The points of the 3D view (points.ts): a square of `size` device px facing the screen about each
 // point (relative to the view's centre), in its colour (RGBA8 sRGB as the vertex format unpacks
-// it), opaque. One instance per point, a strip of 4 vertices.
+// it) within a ring `ring` device px wide in that colour times `shade`, opaque, the ring's inner
+// edge smoothed over a pixel. One instance per point, a strip of 4 vertices; a point of a tree
+// `mask` does not show (a bit per tree, `0xffffffff` every one) is dropped (outside the clip
+// volume), one of no tree (`0xffffffff`) never.
 //
 // A terminal is a node of its tree, at the centre of the rounded ends of the tubes which meet there
 // (`first`, `tubes`: each one's other end and radius): while the tubes are drawn (`lift`), its
@@ -20,6 +23,11 @@ struct Frame {
   eye: vec3f,
   // um per device px at 1 um from the eye
   spread: f32,
+  // the ring's width, device px, and its colour's share of the point's
+  ring: f32,
+  shade: f32,
+  // the trees shown, a bit per tree; 0xffffffff every one
+  mask: u32,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 // the tubes of point k: `tubes[first[k]]` to `tubes[first[k + 1] - 1]`, relative to the centre
@@ -37,6 +45,15 @@ const SLOPE = 2.0;
 struct Out {
   @builtin(position) clip: vec4f,
   @location(0) colour: vec4f,
+  // the place in the square, -1 to 1 each way
+  @location(1) corner: vec2f,
+}
+
+const EVERY_TREE = 0xffffffffu;
+
+// Whether a point of the tree `tree` shows among the trees of `mask` (vessel-pass.ts `treeShown`).
+fn shown(tree: u32, mask: u32) -> bool {
+  return tree == EVERY_TREE || mask == EVERY_TREE || (tree < 32u && ((mask >> tree) & 1u) == 1u);
 }
 
 // How far the ray from `a` along the unit `d` goes before it leaves the tube of radius `r` from `a`
@@ -71,6 +88,7 @@ fn vs(
   @builtin(instance_index) k: u32,
   @location(0) p: vec3f,
   @location(1) colour: vec4f,
+  @location(2) tree: u32,
 ) -> Out {
   // the corner, -1 or 1 each way: (0, 0), (1, 0), (0, 1), (1, 1) of the strip
   let corner = vec2f(f32(v & 1u), f32(v >> 1u)) * 2.0 - 1.0;
@@ -95,11 +113,18 @@ fn vs(
   let clip = frame.view_proj * vec4f(place, 1.0);
   // half the side each way, in clip units at the point's w (2 clip units span the viewport)
   out.clip = vec4f(clip.xy + corner * frame.size / frame.viewport * clip.w, clip.zw);
+  if (!shown(tree, frame.mask)) {
+    out.clip = vec4f(2.0, 2.0, 2.0, 1.0);
+  }
   out.colour = colour;
+  out.corner = corner;
   return out;
 }
 
 @fragment
 fn fs(in: Out) -> @location(0) vec4f {
-  return vec4f(in.colour.rgb, 1.0);
+  // device px in from the square's edge
+  let inside = (1.0 - max(abs(in.corner.x), abs(in.corner.y))) * 0.5 * frame.size;
+  let fill = clamp(inside - frame.ring + 0.5, 0.0, 1.0);
+  return vec4f(mix(in.colour.rgb * frame.shade, in.colour.rgb, fill), 1.0);
 }

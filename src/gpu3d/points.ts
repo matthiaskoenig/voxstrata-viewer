@@ -1,12 +1,15 @@
 // The points of the 3D view: a geometry's terminals as dots of a fixed size on the screen
-// (`DOT_PX` device px square, whatever their distance), each in its colour, depth tested among
-// the tubes and lines (shaders/points.wgsl). A terminal is a node of its tree, inside the rounded
-// ends of the tubes which meet there: while the tubes are drawn, its dot is drawn along its ray
-// where the ray leaves the last of them (`PointTubes`), so that its own tubes never hide it, at any
-// zoom and from any side, and what lies in front of them does. Their positions are kept relative to
-// the view's centre, as the tubes are, 12 bytes each, and their colours as given, 4 bytes each (new
-// colours of the same points write the colours alone); their tubes 16 bytes each, and 4 bytes per
-// point where they start.
+// (`DOT_CSS_PX` CSS px square, whatever their distance, in device px as the screen's pixel ratio
+// makes them), each in its colour within a ring of `RING_CSS_PX` in that colour darkened
+// (`RING_SHADE`), so that a dot shows on a tube of its own colour, depth tested among the tubes and
+// lines (shaders/points.wgsl). Each of a tree (its index in the vessels' trees, a mask of those
+// shown as the tubes read it) or of none (shown whatever the trees). A terminal is a node of its
+// tree, inside the rounded ends of the tubes which meet there: while the tubes are drawn, its dot
+// is drawn along its ray where the ray leaves the last of them (`PointTubes`), so that its own
+// tubes never hide it, at any zoom and from any side, and what lies in front of them does. Their
+// positions are kept relative to the view's centre, as the tubes are, 12 bytes each, their trees 4
+// bytes each, and their colours as given, 4 bytes each (new colours of the same points write the
+// colours alone); their tubes 16 bytes each, and 4 bytes per point where they start.
 import { bindGroupLayout, pipelineLayout, renderPipeline, shaderModule } from '../gpu/compiled'
 import { SAMPLES } from '../gpu/device'
 import { PREMULTIPLIED } from '../gpu/mesh-pass'
@@ -14,8 +17,17 @@ import { NEUTRAL } from '../ui/geometry-colour'
 import shader from './shaders/points.wgsl?raw'
 import { DEPTH_FORMAT } from './surface-pass'
 
-/** The side of a dot, device px. */
-export const DOT_PX = 4
+/** The side of a dot, CSS px (times the pixel ratio: device px). */
+export const DOT_CSS_PX = 6
+
+/** The width of a dot's ring, CSS px (times the pixel ratio: device px). */
+export const RING_CSS_PX = 1
+
+/** The ring's colour: the dot's, each of red, green and blue times this. */
+export const RING_SHADE = 0.6
+
+/** The tree of a point of none: shown whatever the trees shown. */
+export const NO_TREE = 0xffffffff
 
 /**
  * The tubes which end at each point: those of point k are `first[k]` to `first[k + 1] - 1` of
@@ -28,7 +40,7 @@ export interface PointTubes {
 }
 
 /** The bytes of the uniforms of shaders/points.wgsl (`Frame`). */
-const UNIFORM_BYTES = 96
+const UNIFORM_BYTES = 112
 
 export class PointPass {
   private readonly pipeline: GPURenderPipeline
@@ -38,11 +50,13 @@ export class PointPass {
     | {
         position: GPUBuffer
         colour: GPUBuffer
+        tree: GPUBuffer
         first: GPUBuffer
         tubes: GPUBuffer
         group: GPUBindGroup
         count: number
         of: Float64Array
+        trees: Uint32Array | undefined
         ends: PointTubes | undefined
         centre: number[]
       }
@@ -58,7 +72,11 @@ export class PointPass {
     this.layout = bindGroupLayout(device, {
       label: 'points',
       entries: [
-        { binding: 0, visibility: vertex, buffer: { type: 'uniform' } },
+        {
+          binding: 0,
+          visibility: vertex | GPUShaderStage.FRAGMENT,
+          buffer: { type: 'uniform' },
+        },
         { binding: 1, visibility: vertex, buffer: { type: 'read-only-storage' } },
         { binding: 2, visibility: vertex, buffer: { type: 'read-only-storage' } },
       ],
@@ -80,6 +98,11 @@ export class PointPass {
             stepMode: 'instance',
             attributes: [{ shaderLocation: 1, offset: 0, format: 'unorm8x4' }],
           },
+          {
+            arrayStride: 4,
+            stepMode: 'instance',
+            attributes: [{ shaderLocation: 2, offset: 0, format: 'uint32' }],
+          },
         ],
       },
       fragment: { module, entryPoint: 'fs', targets: [{ format, blend: PREMULTIPLIED }] },
@@ -94,7 +117,7 @@ export class PointPass {
     })
   }
 
-  /** The points drawn. */
+  /** The points put on the device (of every tree). */
   get count(): number {
     return this.points?.count ?? 0
   }
@@ -102,18 +125,22 @@ export class PointPass {
   /**
    * The points `position` (`[P, 3]` um; none: no points) relative to `centre`, each in its colour
    * of `colours` (RGBA8 sRGB, red the low byte; none: `NEUTRAL`), the tubes of `ends` ending at
-   * each (none: no tubes). The same points and tubes about the same centre: only the colours are
-   * written.
+   * each (none: no tubes), each of its tree of `trees` (none: of none, `NO_TREE`). The same
+   * points, trees and tubes about the same centre: only the colours are written.
    */
   set(
     position: Float64Array | undefined,
     colours: Uint32Array | undefined,
     centre: readonly number[],
     ends?: PointTubes,
+    trees?: Uint32Array,
   ): void {
     const n = position ? Math.floor(position.length / 3) : 0
     if (colours && colours.length !== n) {
       throw new Error(`${String(colours.length)} colours for ${String(n)} points`)
+    }
+    if (trees && trees.length !== n) {
+      throw new Error(`${String(trees.length)} trees for ${String(n)} points`)
     }
     if (ends && ends.first.length !== n + 1) {
       throw new Error(`the tubes of ${String(ends.first.length - 1)} points for ${String(n)}`)
@@ -123,6 +150,7 @@ export class PointPass {
     if (
       now &&
       now.of === position &&
+      now.trees === trees &&
       now.ends === ends &&
       now.centre.every((c, k) => c === centre[k])
     ) {
@@ -163,6 +191,7 @@ export class PointPass {
     this.points = {
       position: buffer('point positions', xyz, GPUBufferUsage.VERTEX),
       colour: buffer('point colours', rgba, GPUBufferUsage.VERTEX),
+      tree: buffer('point trees', trees ?? new Uint32Array(n).fill(NO_TREE), GPUBufferUsage.VERTEX),
       first: firstBuffer,
       tubes: tubesBuffer,
       group: this.device.createBindGroup({
@@ -176,39 +205,48 @@ export class PointPass {
       }),
       count: n,
       of: position,
+      trees,
       ends,
       centre: [...centre],
     }
   }
 
   /**
-   * Draws the points into `pass` (`SAMPLES` samples, a `DEPTH_FORMAT` depth), depth tested:
-   * `viewProj` takes them (relative to the centre) to clip space, `viewport` the target in device
-   * px; `eye` the eye (relative to the centre), `spread` the um per device px at 1 um from it;
-   * `lifted`: the tubes are drawn, each point where its ray to the eye leaves its tubes.
+   * Draws the points of the trees `mask` shows (vessel-pass.ts `treeMask`) and those of none into
+   * `pass` (`SAMPLES` samples, a `DEPTH_FORMAT` depth), depth tested: `viewProj` takes them
+   * (relative to the centre) to clip space, `viewport` the target in device px, `ratio` device px
+   * per CSS px; `eye` the eye (relative to the centre), `spread` the um per device px at 1 um from
+   * it; `lifted`: the tubes are drawn, each point where its ray to the eye leaves its tubes.
    */
   draw(
     pass: GPURenderPassEncoder,
     viewProj: Float32Array,
     viewport: readonly [number, number],
+    ratio: number,
     eye: readonly [number, number, number],
     spread: number,
     lifted: boolean,
+    mask: number,
   ): void {
     const points = this.points
     if (!points) return
-    const frame = new Float32Array(UNIFORM_BYTES / 4)
-    frame.set(viewProj)
-    frame.set(viewport, 16)
-    frame[18] = DOT_PX
-    frame[19] = lifted ? 1 : 0
-    frame.set(eye, 20)
-    frame[23] = spread
+    const frame = new ArrayBuffer(UNIFORM_BYTES)
+    const f32 = new Float32Array(frame)
+    f32.set(viewProj)
+    f32.set(viewport, 16)
+    f32[18] = DOT_CSS_PX * ratio
+    f32[19] = lifted ? 1 : 0
+    f32.set(eye, 20)
+    f32[23] = spread
+    f32[24] = RING_CSS_PX * ratio
+    f32[25] = RING_SHADE
+    new Uint32Array(frame)[26] = mask
     this.device.queue.writeBuffer(this.uniforms, 0, frame)
     pass.setPipeline(this.pipeline)
     pass.setBindGroup(0, points.group)
     pass.setVertexBuffer(0, points.position)
     pass.setVertexBuffer(1, points.colour)
+    pass.setVertexBuffer(2, points.tree)
     pass.draw(4, points.count)
   }
 
@@ -216,6 +254,7 @@ export class PointPass {
   private drop(): void {
     this.points?.position.destroy()
     this.points?.colour.destroy()
+    this.points?.tree.destroy()
     this.points?.first.destroy()
     this.points?.tubes.destroy()
     this.points = undefined

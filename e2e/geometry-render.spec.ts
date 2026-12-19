@@ -1,9 +1,9 @@
 // The geometry renderer in Chromium with WebGPU (SwiftShader): the golden geometry/1 store
 // `geometry-cube-quad` (four trees of 21 edges, 44 terminals, the hull of the cube they fill)
 // drawn without a mesh: the trees as tubes or lines in their trees' colours or a quantity's through
-// the colour map, the terminals as dots of 4 device px (over their own tubes from any side, behind
-// other tubes), the hull's 12 edges in grey, read from screenshots of the canvas (what a user
-// sees).
+// the colour map, the terminals of the trees shown as dots of 6 CSS px in a darker ring of 1 CSS px
+// (times the pixel ratio; over their own tubes from any side, behind other tubes), the hull's 12
+// edges in grey, read from screenshots of the canvas (what a user sees).
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
@@ -139,6 +139,55 @@ function edgesOf(box: Box3): [Vec3, Vec3][] {
   return edges
 }
 
+/**
+ * How much of a pixel `fill` and `ring` cover, summed over the pixels of `png` within `reach` px of
+ * `at` (each pixel the page blended with the two, the share of each its least squares fit).
+ */
+function dotShares(
+  png: PNG,
+  at: readonly [number, number],
+  fill: readonly number[],
+  ring: readonly number[],
+  reach: number,
+): { fill: number; ring: number } {
+  const channels = [0, 1, 2] as const
+  const f = channels.map((c) => (fill[c] ?? 0) - BACKGROUND[c])
+  const r = channels.map((c) => (ring[c] ?? 0) - BACKGROUND[c])
+  const dot = (u: number[], v: number[]) =>
+    channels.reduce<number>((sum, c) => sum + (u[c] ?? 0) * (v[c] ?? 0), 0)
+  const [ff, fr, rr] = [dot(f, f), dot(f, r), dot(r, r)]
+  const det = ff * rr - fr * fr
+  const out = { fill: 0, ring: 0 }
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const actual = rgb(png, [Math.floor(at[0]) + dx, Math.floor(at[1]) + dy])
+      const a = channels.map((c) => actual[c] - BACKGROUND[c])
+      const [af, ar] = [dot(a, f), dot(a, r)]
+      out.fill += (af * rr - ar * fr) / det
+      out.ring += (ar * ff - af * fr) / det
+    }
+  }
+  return out
+}
+
+/** The terminals' points on the canvas (CSS px), and their trees. */
+async function terminalPx(page: Page): Promise<{ at: [number, number][]; tree: number[] }> {
+  const { position, tree } = await page.evaluate(() => window.geometry.terminalsOf())
+  const at = await toPx(
+    page,
+    tree.map((_, k): Vec3 => [
+      position[3 * k] ?? NaN,
+      position[3 * k + 1] ?? NaN,
+      position[3 * k + 2] ?? NaN,
+    ]),
+  )
+  return { at, tree }
+}
+
+/** The points of `at` with no other within `gap` px. */
+const alone = (at: [number, number][], gap: number) =>
+  at.filter((p, k) => at.every((q, j) => j === k || Math.hypot(p[0] - q[0], p[1] - q[1]) > gap))
+
 /** Keeps a screenshot of the canvas on the neutral background, for the review by eye. */
 async function save(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   await page.evaluate(() => {
@@ -215,35 +264,30 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
     expect((await stats(page)).segments).toBe(0)
   })
 
-  test('the terminals are dots of 4 device px, neutral or by tree', async ({ page }, testInfo) => {
+  test('the terminals are dots of 6 CSS px in a darker ring, neutral or by tree', async ({
+    page,
+  }, testInfo) => {
     const { trees: names } = await open(page)
     const colours = await palette(page)
     await style(page, 'off')
     await hull(page, false)
-    const { position, tree } = await page.evaluate(() => window.geometry.terminalsOf())
+    const { at, tree } = await terminalPx(page)
     expect(tree).toHaveLength(44)
-    const at = await toPx(
-      page,
-      tree.map((_, k): Vec3 => [
-        position[3 * k] ?? NaN,
-        position[3 * k + 1] ?? NaN,
-        position[3 * k + 2] ?? NaN,
-      ]),
-    )
-    const { neutral } = await palette(page)
+    const { neutral, ring } = await palette(page)
     let png = await shot(page)
-    // every terminal's pixel in the neutral colour; nothing else: 44 dots of 4 x 4 px at most
+    // every terminal's pixel in the neutral colour; nothing else: 44 dots of 6 x 6 px at most
     for (const [k, p] of at.entries()) {
       expect(near(rgb(png, p), neutral), `terminal ${String(k)} at ${String(p)}`).toBe(true)
     }
-    expect(drawn(png)).toBeLessThanOrEqual(44 * 16)
-    // a dot spans 2 px each way of its point: the 3 x 3 px about it covered whole, nothing of the
-    // pixels 3 px off (where no other dot is)
-    const alone = at.filter((p, k) =>
-      at.every((q, j) => j === k || Math.hypot(p[0] - q[0], p[1] - q[1]) > 8),
-    )
-    expect(alone.length).toBeGreaterThan(0)
-    for (const [x, y] of alone) {
+    expect(drawn(png)).toBeLessThanOrEqual(44 * 36)
+    // a dot spans 3 px each way of its point: 4 x 4 px of its colour within a ring 1 px wide (20
+    // px), the 3 x 3 px about its point its colour whole, nothing of the pixels 4 px off
+    const lone = alone(at, 10)
+    expect(lone.length).toBeGreaterThan(0)
+    for (const [x, y] of lone) {
+      const shares = dotShares(png, [x, y], neutral, ring, 4)
+      expect(Math.abs(shares.fill - 16), `the fill of the dot at ${String([x, y])}`).toBeLessThan(3)
+      expect(Math.abs(shares.ring - 20), `the ring of the dot at ${String([x, y])}`).toBeLessThan(4)
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const p: [number, number] = [x + dx, y + dy]
@@ -251,10 +295,10 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
         }
       }
       for (const [dx, dy] of [
-        [3, 0],
-        [-3, 0],
-        [0, 3],
-        [0, -3],
+        [4, 0],
+        [-4, 0],
+        [0, 4],
+        [0, -4],
       ] as const) {
         const p: [number, number] = [x + dx, y + dy]
         expect(near(rgb(png, p), BACKGROUND, 0), `beside the dot at ${String(p)}`).toBe(true)
@@ -464,17 +508,45 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
     expect(drawn(await shot(page))).toBe(0)
   })
 
-  test('all trees hidden leave the hull and the terminals', async ({ page }) => {
-    await open(page)
+  test('a hidden tree hides its terminals, all hidden leave the hull alone', async ({ page }) => {
+    const { trees: names } = await open(page)
     await style(page, 'off')
-    const without = await shot(page)
-    expect(drawn(without)).toBeGreaterThan(0)
+    await terminals(page, 'off')
+    const hullAlone = await shot(page)
+    expect(drawn(hullAlone)).toBeGreaterThan(0)
+    await terminals(page, 'neutral')
+    const { tree } = await page.evaluate(() => window.geometry.terminalsOf())
+    await trees(page, names.slice(1))
+    expect((await stats(page)).points).toBe(tree.filter((t) => t !== 0).length)
+    expect((await stats(page)).points).toBeLessThan(44)
     await style(page, 'tubes')
     await trees(page, [])
-    expect(await stats(page)).toMatchObject({ segments: 0, points: 44 })
-    expect((await shot(page)).data.equals(without.data)).toBe(true)
+    expect(await stats(page)).toMatchObject({ segments: 0, points: 0 })
+    expect((await shot(page)).data.equals(hullAlone.data)).toBe(true)
     await style(page, 'lines')
-    expect(await stats(page)).toMatchObject({ segments: 0, points: 44 })
-    expect((await shot(page)).data.equals(without.data)).toBe(true)
+    expect(await stats(page)).toMatchObject({ segments: 0, points: 0 })
+    expect((await shot(page)).data.equals(hullAlone.data)).toBe(true)
+  })
+})
+
+test.describe('the geometry renderer at a pixel ratio of 2', () => {
+  test.use({ viewport: { width: 800, height: 700 }, deviceScaleFactor: 2 })
+
+  test('a terminal is a dot of 12 device px in a ring of 2', async ({ page }) => {
+    await open(page)
+    await style(page, 'off')
+    await hull(page, false)
+    const { neutral, ring } = await palette(page)
+    const { at } = await terminalPx(page)
+    const png = await shot(page)
+    expect(png.width).toBe(1600)
+    const lone = alone(at, 10)
+    expect(lone.length).toBeGreaterThan(0)
+    for (const [x, y] of lone) {
+      // device px: 8 x 8 px of its colour within a ring 2 px wide (80 px)
+      const shares = dotShares(png, [2 * x, 2 * y], neutral, ring, 8)
+      expect(Math.abs(shares.fill - 64), `the fill of the dot at ${String([x, y])}`).toBeLessThan(5)
+      expect(Math.abs(shares.ring - 80), `the ring of the dot at ${String([x, y])}`).toBeLessThan(6)
+    }
   })
 })
