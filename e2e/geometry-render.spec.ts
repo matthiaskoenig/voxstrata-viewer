@@ -1,9 +1,9 @@
 // The geometry renderer in Chromium with WebGPU (SwiftShader): the golden geometry/1 store
 // `geometry-cube-quad` (four trees of 21 edges, 44 terminals, the hull of the cube they fill)
 // drawn without a mesh: the trees as tubes or lines in their trees' colours or a quantity's through
-// the colour map, the terminals of the trees shown as dots of 6 CSS px in a darker ring of 1 CSS px
-// (times the pixel ratio; over their own tubes from any side, behind other tubes), the hull's 12
-// edges in grey, read from screenshots of the canvas (what a user sees).
+// the colour map, the terminals of the trees shown as round dots of 6 CSS px in a darker ring of 1
+// CSS px (times the pixel ratio; over their own tubes from any side, behind other tubes), the
+// hull's 12 edges in grey, read from screenshots of the canvas (what a user sees).
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { PNG } from 'pngjs'
@@ -264,7 +264,7 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
     expect((await stats(page)).segments).toBe(0)
   })
 
-  test('the terminals are dots of 6 CSS px in a darker ring, neutral or by tree', async ({
+  test('the terminals are round dots of 6 CSS px in a darker ring, neutral or by tree', async ({
     page,
   }, testInfo) => {
     const { trees: names } = await open(page)
@@ -280,19 +280,30 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
       expect(near(rgb(png, p), neutral), `terminal ${String(k)} at ${String(p)}`).toBe(true)
     }
     expect(drawn(png)).toBeLessThanOrEqual(44 * 36)
-    // a dot spans 3 px each way of its point: 4 x 4 px of its colour within a ring 1 px wide (20
-    // px), the 3 x 3 px about its point its colour whole, nothing of the pixels 4 px off
+    // a dot is a disc 3 px in radius about its point: its colour within 2 px (4 pi px, 12.6), a
+    // ring 1 px wide (5 pi px, 15.7), the pixel of its point and the 4 beside it its colour whole,
+    // nothing of the pixels 4 px off; round, not square: the pixels 3 px off each way (3.5 px and
+    // more from its point, within its square where it is square) not drawn
     const lone = alone(at, 10)
     expect(lone.length).toBeGreaterThan(0)
     for (const [x, y] of lone) {
       const shares = dotShares(png, [x, y], neutral, ring, 4)
-      expect(Math.abs(shares.fill - 16), `the fill of the dot at ${String([x, y])}`).toBeLessThan(3)
-      expect(Math.abs(shares.ring - 20), `the ring of the dot at ${String([x, y])}`).toBeLessThan(4)
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const p: [number, number] = [x + dx, y + dy]
-          expect(near(rgb(png, p), neutral), `the dot at ${String(p)}`).toBe(true)
-        }
+      const [fill, band] = [4 * Math.PI, 5 * Math.PI]
+      expect(Math.abs(shares.fill - fill), `the fill of the dot at ${String([x, y])}`).toBeLessThan(
+        3,
+      )
+      expect(Math.abs(shares.ring - band), `the ring of the dot at ${String([x, y])}`).toBeLessThan(
+        4,
+      )
+      for (const [dx, dy] of [
+        [0, 0],
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const p: [number, number] = [x + dx, y + dy]
+        expect(near(rgb(png, p), neutral), `the dot at ${String(p)}`).toBe(true)
       }
       for (const [dx, dy] of [
         [4, 0],
@@ -302,6 +313,15 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
       ] as const) {
         const p: [number, number] = [x + dx, y + dy]
         expect(near(rgb(png, p), BACKGROUND, 0), `beside the dot at ${String(p)}`).toBe(true)
+      }
+      for (const [dx, dy] of [
+        [3, 3],
+        [-3, 3],
+        [3, -3],
+        [-3, -3],
+      ] as const) {
+        const p: [number, number] = [x + dx, y + dy]
+        expect(near(rgb(png, p), BACKGROUND, 0), `the corner of the dot at ${String(p)}`).toBe(true)
       }
     }
     // by tree: each tree's colour at one of its terminals at least (those of two trees side by
@@ -543,10 +563,16 @@ test.describe('the geometry renderer at a pixel ratio of 2', () => {
     const lone = alone(at, 10)
     expect(lone.length).toBeGreaterThan(0)
     for (const [x, y] of lone) {
-      // device px: 8 x 8 px of its colour within a ring 2 px wide (80 px)
+      // device px: a disc 6 px in radius, its colour within 4 px (16 pi px, 50.3) and a ring 2 px
+      // wide (20 pi px, 62.8)
       const shares = dotShares(png, [2 * x, 2 * y], neutral, ring, 8)
-      expect(Math.abs(shares.fill - 64), `the fill of the dot at ${String([x, y])}`).toBeLessThan(5)
-      expect(Math.abs(shares.ring - 80), `the ring of the dot at ${String([x, y])}`).toBeLessThan(6)
+      const [fill, band] = [16 * Math.PI, 20 * Math.PI]
+      expect(Math.abs(shares.fill - fill), `the fill of the dot at ${String([x, y])}`).toBeLessThan(
+        5,
+      )
+      expect(Math.abs(shares.ring - band), `the ring of the dot at ${String([x, y])}`).toBeLessThan(
+        6,
+      )
     }
   })
 })

@@ -1,5 +1,5 @@
-// The points of the 3D view: a geometry's terminals as dots of a fixed size on the screen
-// (`DOT_CSS_PX` CSS px square, whatever their distance, in device px as the screen's pixel ratio
+// The points of the 3D view: a geometry's terminals as round dots of a fixed size on the screen
+// (`DOT_CSS_PX` CSS px across, whatever their distance, in device px as the screen's pixel ratio
 // makes them), each in its colour within a ring of `RING_CSS_PX` in that colour darkened
 // (`RING_SHADE`), so that a dot shows on a tube of its own colour, depth tested among the tubes and
 // lines (shaders/points.wgsl). Each of a tree (its index in the vessels' trees, a mask of those
@@ -17,7 +17,7 @@ import { NEUTRAL } from '../ui/geometry-colour'
 import shader from './shaders/points.wgsl?raw'
 import { DEPTH_FORMAT } from './surface-pass'
 
-/** The side of a dot, CSS px (times the pixel ratio: device px). */
+/** The diameter of a dot, CSS px (times the pixel ratio: device px). */
 export const DOT_CSS_PX = 6
 
 /** The width of a dot's ring, CSS px (times the pixel ratio: device px). */

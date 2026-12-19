@@ -1,13 +1,14 @@
-// The points of the 3D view (points.ts): a square of `size` device px facing the screen about each
-// point (relative to the view's centre), in its colour (RGBA8 sRGB as the vertex format unpacks
-// it) within a ring `ring` device px wide in that colour times `shade`, opaque, the ring's inner
-// edge smoothed over a pixel. One instance per point, a strip of 4 vertices; a point of a tree
+// The points of the 3D view (points.ts): a disc `size` device px across facing the screen about
+// each point (relative to the view's centre), in its colour (RGBA8 sRGB as the vertex format
+// unpacks it) within a ring `ring` device px wide in that colour times `shade`, opaque, the ring's
+// inner edge and the disc's outer edge smoothed over a pixel (the square about it drawn, what lies
+// outside the disc dropped). One instance per point, a strip of 4 vertices; a point of a tree
 // `mask` does not show (a bit per tree, `0xffffffff` every one) is dropped (outside the clip
 // volume), one of no tree (`0xffffffff`) never.
 //
 // A terminal is a node of its tree, at the centre of the rounded ends of the tubes which meet there
 // (`first`, `tubes`: each one's other end and radius): while the tubes are drawn (`lift`), its
-// square is drawn where its ray towards the eye leaves the last of them (`leaves`; they are convex
+// disc is drawn where its ray towards the eye leaves the last of them (`leaves`; they are convex
 // and all hold the point), a little nearer still, so that its own tubes never hide it, whatever the
 // zoom and the side it is seen from, and what lies in front of them does. Along the ray, so in the
 // same place on the screen; at most half the way to the eye.
@@ -15,7 +16,7 @@ struct Frame {
   view_proj: mat4x4f,
   // the target in device px
   viewport: vec2f,
-  // the side of a dot, device px
+  // the diameter of a dot, device px
   size: f32,
   // 1: the tubes are drawn, the points lifted out of theirs; 0: not
   lift: f32,
@@ -123,8 +124,14 @@ fn vs(
 
 @fragment
 fn fs(in: Out) -> @location(0) vec4f {
-  // device px in from the square's edge
-  let inside = (1.0 - max(abs(in.corner.x), abs(in.corner.y))) * 0.5 * frame.size;
+  // device px in from the disc's edge
+  let inside = (1.0 - length(in.corner)) * 0.5 * frame.size;
+  // how much of the pixel the disc covers: none, dropped (nor its depth written)
+  let cover = clamp(inside + 0.5, 0.0, 1.0);
+  if (cover <= 0.0) {
+    discard;
+  }
   let fill = clamp(inside - frame.ring + 0.5, 0.0, 1.0);
-  return vec4f(mix(in.colour.rgb * frame.shade, in.colour.rgb, fill), 1.0);
+  // premultiplied, as the pass blends
+  return vec4f(mix(in.colour.rgb * frame.shade, in.colour.rgb, fill) * cover, cover);
 }
