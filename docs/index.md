@@ -205,10 +205,10 @@ element
 which takes the geometry's [URL parameters](#url-parameters) (`colour`, `terminals`, `hull`,
 `segments`, `vstyle` and `trees`) and `cam`; a geometry store of another origin opens by
 `?result=`. A geometry of more than 50,000 segments (the 10000 and 100000 sets) starts as lines,
-which turn within 10 ms a frame on an integrated GPU even for the 800,004 segments of the 100000
-set, its tubes offered with a note: they are traced per pixel and cost the GPU 25 ms a frame for
+which turn within 15 ms a frame on an integrated GPU even for the 800,004 segments of the 100000
+set, its tubes offered with a note: they are traced per pixel and cost the GPU 26 ms a frame for
 the 10000 set and over 100 ms for the 100000 set, and as the frames queue the picture lags behind
-the pointer as it turns, by about 0.2 s (214 ms) for the 10000 set and by seconds for the 100000
+the pointer as it turns, by about 0.2 s (231 ms) for the 10000 set and by seconds for the 100000
 set ([The cube trees in the viewer, measured](results/2026-12-cube-trees-viewer.md)).
 
 ## Open a voxel result and show vectors
