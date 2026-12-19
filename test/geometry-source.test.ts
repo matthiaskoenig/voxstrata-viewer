@@ -228,7 +228,9 @@ describe('the geometry stores refused or empty', () => {
       root.attributes.voxstrata.format = 'geometry/9'
     })
     await expect(openGeometrySource(url)).rejects.toThrow(/format "geometry\/9", not geometry\/1/)
-    await expect(openStore(url)).rejects.toThrow(/geometry\/9/)
+    await expect(openStore(url)).rejects.toThrow(
+      /format "geometry\/9", neither result\/4, result\/5 nor geometry\/1$/,
+    )
   })
 
   test('a_store_without_its_listing_is_refused', async () => {

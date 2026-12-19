@@ -45,7 +45,7 @@ export async function openStore(
   const reader = readerOf(location, options.fetch)
   const root = await readRoot(reader, 'store')
   if (formatOf(root) === GEOMETRY) return openGeometrySource(location, { ...options, root })
-  return resultOf(location, options, reader.href, root)
+  return resultOf(location, options, reader.href, root, `${MESH}, ${VOXEL} nor ${GEOMETRY}`)
 }
 
 /** Opens the result at `location` (a URL, relative to the page, a folder or a readable). */
@@ -58,7 +58,7 @@ export async function openResult(
   if (formatOf(root) === GEOMETRY) {
     throw new Error(`the store at ${reader.href} is a ${GEOMETRY} store, not a result`)
   }
-  return resultOf(location, options, reader.href, root)
+  return resultOf(location, options, reader.href, root, `${MESH} nor ${VOXEL}`)
 }
 
 /** The `voxstrata.format` of a root (a geometry store's), undefined for none. */
@@ -66,12 +66,16 @@ function formatOf(root: RootNode): unknown {
   return (root.attributes.voxstrata as { format?: unknown } | undefined)?.format
 }
 
-/** The result source of the store at `location` of the root `root`, or its refusal. */
+/**
+ * The result source of the store at `location` of the root `root`, or its refusal, which says it
+ * is neither of the formats `read` (`result/4 nor result/5`).
+ */
 async function resultOf(
   location: StoreLocation,
   options: OpenResultOptions,
   href: string,
   root: RootNode,
+  read: string,
 ): Promise<ResultSource> {
   const { version, voxstrata } = root.attributes as {
     version?: unknown
@@ -94,5 +98,5 @@ async function resultOf(
           ? `format ${JSON.stringify(voxstrata.format)}`
           : 'no version'
   const rerun = version === 'result/1' ? ': rerun it with this voxstrata' : ''
-  throw new Error(`the store at ${href}: ${found}, neither ${MESH} nor ${VOXEL}${rerun}`)
+  throw new Error(`the store at ${href}: ${found}, neither ${read}${rerun}`)
 }
