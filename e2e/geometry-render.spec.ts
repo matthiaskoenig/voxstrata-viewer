@@ -76,6 +76,22 @@ function rgb(png: PNG, at: readonly [number, number]): [number, number, number] 
   return [png.data[k] ?? -1, png.data[k + 1] ?? -1, png.data[k + 2] ?? -1]
 }
 
+/**
+ * The pixels of the core of a dot at `at` (px): those whose centres lie within 1.4 px of it, which
+ * the dot's colour fills whole (it is whole within 1.5 px, its ring's inner edge smoothed from
+ * there to 2.5 px).
+ */
+function dotCore(at: readonly [number, number]): [number, number][] {
+  const core: [number, number][] = []
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const p: [number, number] = [Math.floor(at[0]) + dx, Math.floor(at[1]) + dy]
+      if (Math.hypot(p[0] + 0.5 - at[0], p[1] + 0.5 - at[1]) <= 1.4) core.push(p)
+    }
+  }
+  return core
+}
+
 /** Within `tolerance` of `expected` on every channel. */
 function near(actual: readonly number[], expected: readonly number[], tolerance = 3): boolean {
   return [0, 1, 2].every((c) => Math.abs((actual[c] ?? 0) - (expected[c] ?? 0)) <= tolerance)
@@ -281,7 +297,7 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
     }
     expect(drawn(png)).toBeLessThanOrEqual(44 * 36)
     // a dot is a disc 3 px in radius about its point: its colour within 2 px (4 pi px, 12.6), a
-    // ring 1 px wide (5 pi px, 15.7), the pixel of its point and the 4 beside it its colour whole,
+    // ring 1 px wide (5 pi px, 15.7), its core (the pixels within 1.4 px) its colour whole,
     // nothing of the pixels 4 px off; round, not square: the pixels 3 px off each way (3.5 px and
     // more from its point, within its square where it is square) not drawn
     const lone = alone(at, 10)
@@ -295,14 +311,9 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
       expect(Math.abs(shares.ring - band), `the ring of the dot at ${String([x, y])}`).toBeLessThan(
         4,
       )
-      for (const [dx, dy] of [
-        [0, 0],
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ] as const) {
-        const p: [number, number] = [x + dx, y + dy]
+      const core = dotCore([x, y])
+      expect(core.length).toBeGreaterThanOrEqual(4)
+      for (const p of core) {
         expect(near(rgb(png, p), neutral), `the dot at ${String(p)}`).toBe(true)
       }
       for (const [dx, dy] of [
@@ -389,14 +400,11 @@ test.describe('the geometry renderer: trees, terminals and hull without a mesh',
       pitch: Math.asin(Math.max(-1, Math.min(1, u[2]))),
       distance,
     })
-    /** Whether the 3 x 3 px about the canvas's centre (where the target is) are the dot's. */
+    /** Whether the core of a dot about the canvas's centre (where the target is) is the dot's. */
     const dotShown = async (name: string) => {
       const png = await shot(page)
       await save(page, testInfo, `geometry-terminal-${name}.png`)
-      const c: [number, number] = [png.width / 2, png.height / 2]
-      return [-1, 0, 1].every((dy) =>
-        [-1, 0, 1].every((dx) => near(rgb(png, [c[0] + dx, c[1] + dy]), neutral)),
-      )
+      return dotCore([png.width / 2, png.height / 2]).every((p) => near(rgb(png, p), neutral))
     }
     /** The widest radius of the segments with an end at `p`. */
     const widestAt = (p: Vec3) =>
