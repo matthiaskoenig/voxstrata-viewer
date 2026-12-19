@@ -1,21 +1,22 @@
 // The timing of the cube trees in the geometry view (local only: `npm run e2e:perf`, as
 // vessels.perf.ts; on SwiftShader the numbers are printed and not gated): the sets cube-quad-10000
 // (80,004 segments) and cube-quad-100000 (800,004 segments in 4 trees, 400,004 terminals), each
-// opened in the app's page as lines and as tubes, with their terminals by tree and the hull. Per
-// set and style: the open time, from the page's navigation to the GPU having done the first frame,
-// and of it the page's own start (to the store's first request), the fetches (from the first
-// request to the last response, the arrays decoded as they come), what follows them before the
-// first frame (the trees made of the arrays) and the first frame (its buffers put on the device,
-// then drawn); the bytes fetched. Then a turn by the arrow key, 60 frames after 10 which warm it
-// up, each timed from the start of its work to the GPU having done it (geometry-renderer.ts
-// `geometryStats`), the median: a step per animation frame (as vessels.perf.ts: a frame longer
-// than the animation frame waits behind those before it, which the frame loop does not hold
-// back), and paced, a step once the GPU has done the frame before (the frame's own cost). The
-// gate: the 100000 set in its start style (`startStyle` of the default segment budget) at most
-// 33 ms a frame (30 frames per second) on the machine's GPU, of the turn a step per animation
-// frame. The sets are those of voxstrata's examples (`scripts/examples/cube_trees.sh`), in the
-// folder `VOXSTRATA_PERF_CUBE_TREES` names (`cube-quad-<n>/geometry.zarr`); without it the tests
-// are skipped. Each turn measured on a GPU the other processes leave alone (gpu-share.ts).
+// opened in the app's page as lines and as tubes, with their terminals by tree (`terminals=1`: they
+// start off above 10,000) and the hull. Per set and style: the open time, from the page's
+// navigation to the GPU having done the first frame, and of it the page's own start (to the store's
+// first request), the fetches (from the first request to the last response, the arrays decoded as
+// they come), what follows them before the first frame (the trees made of the arrays) and the first
+// frame (its buffers put on the device, then drawn); the bytes fetched. Then a turn by the arrow
+// key, 60 frames after 10 which warm it up, each timed from the start of its work to the GPU having
+// done it (geometry-renderer.ts `geometryStats`), the median: a step per animation frame (as
+// vessels.perf.ts: a frame longer than the animation frame waits behind those before it, which the
+// frame loop does not hold back), and paced, a step once the GPU has done the frame before (the
+// frame's own cost). The gate: the 100000 set in its start style (`startStyle` of the default
+// segment budget) at most 33 ms a frame (30 frames per second) on the machine's GPU, of the turn a
+// step per animation frame. The sets are those of voxstrata's examples
+// (`scripts/examples/cube_trees.sh`), in the folder `VOXSTRATA_PERF_CUBE_TREES` names
+// (`cube-quad-<n>/geometry.zarr`); without it the tests are skipped. Each turn measured on a GPU
+// the other processes leave alone (gpu-share.ts).
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Browser, type Page } from '@playwright/test'
@@ -193,7 +194,9 @@ async function openAndTurn(
     }
   })
   const shown = trees ? `&trees=${trees}` : ''
-  await page.goto(`${base}/?result=${encodeURIComponent(store)}&vstyle=${style}${shown}`)
+  await page.goto(
+    `${base}/?result=${encodeURIComponent(store)}&vstyle=${style}&terminals=1${shown}`,
+  )
   const viewer = page.locator('.viewer')
   await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 300_000 })
   await expect(viewer).toHaveAttribute('data-busy', 'false', { timeout: 60_000 })

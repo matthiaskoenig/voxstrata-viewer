@@ -13,7 +13,8 @@
     docs workflow downloads from a release of voxstrata; scripts/bundle.sh assembles the folder),
     with the same colour scheme and styles, ../page.js and ../page.css. Each set holds the same
     four trees (A, B, P and V), n terminals each. It opens the set of 1000, coloured by tree, with
-    the terminals by tree and the hull outlined; the choice of the set in the header (a radio
+    the terminals by tree (the viewer starts them off above 10,000, as for the sets of 10000 and
+    100000, whose dots would cover the trees) and the hull outlined; the choice of the set in the header (a radio
     group: the arrow keys, Home and End move the choice) sets the element's `result`, which keeps
     the colour and the terminals where the next set holds them, and writes it into the URL as
     `?result=`, so that a reload or a link opens that set with the view chosen; the set of the
@@ -78,7 +79,7 @@
       </div>
     </div>
   </header>
-  <voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" terminals="1" hull="1">
+  <voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" hull="1">
     <p class="fallback">The viewer did not load. This copy of the site has no viewer build: scripts/bundle.sh, the page trees.</p>
   </voxstrata-viewer>
   <script type="module">
