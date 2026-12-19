@@ -1441,26 +1441,30 @@ page, `budget`, the atlas of a voxel store in MiB (as `?budget=` takes it), `var
 shown (as `?vars=` takes them), `pins`, the pinned points (as `?pins=` takes them), `slice`, the
 slice of a 3D result (as `?slice=` takes it), `time`, the time shown (as `?time=` takes it), `view`,
 `mode`, `cam`, `clip`, `side` and `iso`, the 3D view, `plines`, `arrows` and `aop`, the perfusion
-drawn, `trees`, `vop` and `wtrees`, the vessel trees, `edges`, `tags`, `vectors`, `flines`,
-`vstyle` and `vcolour`, each panel's edges, tag outlines, vectors, flow lines and vessels (as the
-parameters of the same names take them: one value for every panel, `view="3d"`, or one per panel,
+drawn, `trees`, `vop` and `wtrees`, the vessel trees, `edges`, `tags`, `vectors`, `flines`, `vstyle`
+and `vcolour`, each panel's edges, tag outlines, vectors, flow lines and vessels (as the parameters
+of the same names take them: one value for every panel, `view="3d"`, or one per panel,
 `view="3d;2d"`), `colour`, `terminals`, `hull` and `segments`, a geometry store's colour, terminals,
-hull and segment budget (as the parameters of the same names take them), `theme` and `autoplay`; `live="<url>"`, the folder of the lobule demo's bundle,
-puts it in live mode, with
-`workers`, the kernel workers at first. It fires `open`, with the URL in `detail[0]`, when a store
-is opened from its own form, `vars`, with the variables in `detail[0]`, when the user changes them
-(and once at first when `vars` names variables the store does not have), `pins`, with the points in
-`detail[0]` as `pins` takes them (empty: none), when the user pins or removes one (and once at first
-when points of `pins` are dropped), `slice`, with the slice in `detail[0]`, when the user moves it
-(and once at first when `slice` was beyond the mesh or no slice), and `time`, with the time in
-`detail[0]` as `time` takes it, when the user moves the time or pauses (and once at first when
-`time` was no output time: the one shown, or empty for none), and `view`, `mode`, `cam`, `clip`,
-`side`, `iso`, `plines`, `arrows`, `aop`, `trees`, `vop`, `wtrees`, `edges`, `tags`, `vectors`,
-`flines`, `vstyle`, `vcolour`, `colour`, `terminals` and `hull`, each with its value in `detail[0]`
-as its attribute takes it, when the user chooses the view, the mode, the clip or its side, moves
-the camera (`cam` empty: the default view), sets an iso level (`iso` also when the mode opening again sets levels to the
-default), switches the pressure lines or the flow arrows or sets the arrows' opacity, chooses the
-vessel trees or their opacity, or a panel's edges, tag outlines, vectors, flow lines or vessels;
+hull and segment budget (as the parameters of the same names take them), `theme` and `autoplay`;
+`live="<url>"`, the folder of the lobule demo's bundle, puts it in live mode, with `workers`, the
+kernel workers at first. It fires `open`, with the URL in `detail[0]`, when a store is opened from
+its own form, `failed`, with the message in `detail[0]`, when a store fails to open or its view
+fails (none is shown; `result` set again to the same URL does not open it again: a page which
+retries removes the attribute and sets it in a later task, once the element has seen it removed, as
+the page of the cube trees does), `vars`, with the variables in `detail[0]`, when the user changes
+them (and once at first when `vars` names variables the store does not have), `pins`, with the
+points in `detail[0]` as `pins` takes them (empty: none), when the user pins or removes one (and
+once at first when points of `pins` are dropped), `slice`, with the slice in `detail[0]`, when the
+user moves it (and once at first when `slice` was beyond the mesh or no slice), and `time`, with the
+time in `detail[0]` as `time` takes it, when the user moves the time or pauses (and once at first
+when `time` was no output time: the one shown, or empty for none), and `view`, `mode`, `cam`,
+`clip`, `side`, `iso`, `plines`, `arrows`, `aop`, `trees`, `vop`, `wtrees`, `edges`, `tags`,
+`vectors`, `flines`, `vstyle`, `vcolour`, `colour`, `terminals` and `hull`, each with its value in
+`detail[0]` as its attribute takes it, when the user chooses the view, the mode, the clip or its
+side, moves the camera (`cam` empty: the default view), sets an iso level (`iso` also when the mode
+opening again sets levels to the default), switches the pressure lines or the flow arrows or sets
+the arrows' opacity, chooses the vessel trees or their opacity, or a panel's edges, tag outlines,
+vectors, flow lines or vessels;
 `cam`, `iso` and `tags` empty also when another store opens (unless the page gives them with it);
 and once at first for a value it does not know (the one shown). Points, slices, times and views the
 page sets are shown without one. The element holds the viewer in an open shadow root: the page's

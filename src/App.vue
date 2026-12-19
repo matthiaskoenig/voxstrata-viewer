@@ -130,6 +130,8 @@ function exposeRun(run: LiveRun): void {
 const emit = defineEmits<{
   /** A store was opened from the viewer's own form: its URL. */
   open: [url: string]
+  /** The store failed to open, or its view failed: none is shown, the message says why. */
+  failed: [message: string]
   /** The user changed the variables shown: as `vars` takes them. */
   vars: [vars: string]
   /** The user changed the pinned points: as `pins` takes them. */
@@ -645,6 +647,7 @@ function fail(message: string): void {
   error.value = sentence(message)
   phase.value = 'error'
   source.value = undefined
+  emit('failed', error.value)
 }
 
 /** Opens the store again with the token typed (once); a server's list, lists it again. */

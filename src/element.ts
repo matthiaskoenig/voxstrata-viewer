@@ -119,7 +119,10 @@ export interface VoxstrataViewerHTMLElement extends HTMLElement {
  * `cam`, `clip`, `side`, `iso`, `trees`, `vop`, `wtrees`, `plines`, `arrows`, `aop`, `vectors`,
  * `edges`, `tags`, `flines`, `vstyle`, `vcolour`, `colour`, `terminals`, `hull`, `segments`,
  * `theme` and `autoplay`; `live`, `workers` and `scene` for live mode. It dispatches `open`, with
- * the URL in `detail[0]`, when a store is opened from the viewer's own form, `vars`, with the
+ * the URL in `detail[0]`, when a store is opened from the viewer's own form, `failed`, with the
+ * message in `detail[0]`, when a store fails to open or its view fails (none is shown; the same
+ * `result` set again does not open it again: a host which retries removes the attribute and sets
+ * it in a later task, once the element has seen it removed), `vars`, with the
  * variables as `vars` takes them in `detail[0]`, when the user changes them, `pins`, with the
  * points as `pins` takes them, when the user pins or removes one, `slice`, with the slice as
  * `slice` takes it, when the user moves the slice of a 3D result, `time`, with the time as `time`

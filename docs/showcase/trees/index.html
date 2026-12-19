@@ -17,7 +17,8 @@
     group: the arrow keys, Home and End move the choice) sets the element's `result`, which keeps
     the colour and the terminals where the next set holds them, and writes it into the URL as
     `?result=`, so that a reload or a link opens that set with the view chosen; the set of the
-    store open is checked, none for another store. URL parameters: those of the page of
+    store open is checked, none for another store; a set which failed to open, or which a store
+    of the viewer's form replaced, opens again when chosen. URL parameters: those of the page of
     docs/showcase/app3d (docs/index.md), `?result=<name>/geometry.zarr` another set or store.
   -->
   <script src="../page.js"></script>
@@ -84,8 +85,9 @@
     // After the viewer's module (a module runs in the document's order), which has set the
     // element's result of `?result=`: the set of the store open is checked; a set chosen opens
     // (the element keeps the colour and the terminals) and goes into the URL, as the viewer's form
-    // puts a store it opens; a radio group, one tab stop on the set checked (else the first), the
-    // arrow keys, Home and End moving the choice.
+    // puts a store it opens; the set shown, chosen again, stays as it is, while one which failed
+    // to open, or which a store of the viewer's form replaced, opens again; a radio group, one tab
+    // stop on the set checked (else the first), the arrow keys, Home and End moving the choice.
     const viewer = document.querySelector('voxstrata-viewer')
     const buttons = [...document.querySelectorAll('.sets [role="radio"]')]
     /** The set of a store's address (`cube-quad-<n>/geometry.zarr`), none for another store. */
@@ -99,20 +101,43 @@
         button.tabIndex = button === (checked ?? buttons[0]) ? 0 : -1
       }
     }
+    /**
+     * Whether the viewer shows (or opens) the store its `result` names: not once that failed, nor
+     * once its form opened another.
+     */
+    let named = true
     /** Opens the set of `button` and puts it into the URL, as the viewer puts what it opens. */
     function choose(button) {
       const result = `cube-quad-${button.dataset.n}/geometry.zarr`
       check(button.dataset.n)
-      if (viewer.getAttribute('result') === result) return
-      viewer.setAttribute('result', result)
+      const same = viewer.getAttribute('result') === result
+      if (same && named) return
+      named = true
+      if (same) {
+        // the same `result` set again opens nothing: removed, as the element reads its
+        // attributes once this script is done, then set in a later task (unless another set was
+        // chosen meanwhile)
+        viewer.removeAttribute('result')
+        setTimeout(() => {
+          if (!viewer.hasAttribute('result')) viewer.setAttribute('result', result)
+        })
+      } else {
+        viewer.setAttribute('result', result)
+      }
       const next = new URL(location.href)
       next.searchParams.set('result', result)
       next.search = next.search.replace(/%2C/gi, ',').replace(/%3B/gi, ';').replace(/%3A/gi, ':')
       history.replaceState(null, '', next)
     }
     check(setOf(viewer.getAttribute('result')))
-    // a store opened from the viewer's own form
-    viewer.addEventListener('open', (event) => check(setOf(event.detail[0])))
+    // a store opened from the viewer's own form, or one which failed
+    viewer.addEventListener('open', (event) => {
+      named = false
+      check(setOf(event.detail[0]))
+    })
+    viewer.addEventListener('failed', () => {
+      named = false
+    })
     for (const button of buttons) button.addEventListener('click', () => choose(button))
     const MOVES = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
     document.querySelector('.sets [role="radiogroup"]').addEventListener('keydown', (event) => {

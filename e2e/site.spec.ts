@@ -632,6 +632,66 @@ test('the cube trees page checks the set of its link and moves the choice by the
   await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
 })
 
+test('the cube trees page opens a set again which failed or which another store replaced', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // the set of 10000 terminals per tree cannot be opened (its root no JSON, as the test site has
+  // no such set), until it is routed to the set of 10 (the same files under the other name)
+  let routed = false
+  let asked = 0
+  await page.route('**/showcase/trees/cube-quad-10000/**', async (route) => {
+    const url = route.request().url()
+    if (url.endsWith('/cube-quad-10000/geometry.zarr/zarr.json')) asked++
+    if (!routed) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{' })
+      return
+    }
+    await route.fulfill({
+      response: await route.fetch({ url: url.replace('/cube-quad-10000/', '/cube-quad-10/') }),
+    })
+  })
+  await page.goto(`${server.url}voxstrata-viewer/showcase/trees/`)
+  const viewer = page.locator('.viewer')
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  const sets = page.getByRole('radiogroup', { name: 'Terminals per tree' })
+  const set10000 = sets.getByRole('radio', { name: '10000', exact: true })
+  await set10000.click()
+  await expect(viewer).toHaveAttribute('data-state', 'error', { timeout: 60_000 })
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10000'], stops: ['10000'] })
+  expect(asked).toBe(1)
+  // the set which failed, chosen again: asked for again (and failing again)
+  await set10000.click()
+  await expect.poll(() => asked).toBe(2)
+  await expect(viewer).toHaveAttribute('data-state', 'error', { timeout: 60_000 })
+  // another store opened from the viewer's form (by its full address, a store of another page
+  // for all the page knows): no set checked, the element's `result` still naming the set of 10000
+  const other = `${server.url}voxstrata-viewer/showcase/trees/cube-quad-100/geometry.zarr`
+  await page.getByLabel('Result URL').fill(other)
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(viewer).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-100'))
+  await expect.poll(() => setChecked(page)).toEqual({ checked: [], stops: ['10'] })
+  expect(param(page, 'result')).toBe(other)
+  // the set of 10000, there now and chosen: it opens, and goes into the URL
+  routed = true
+  await set10000.click()
+  await expect(storeOfTrees(page)).toHaveAttribute('title', setUrl('cube-quad-10000'), {
+    timeout: 60_000,
+  })
+  await expect(viewer).toHaveAttribute('data-state', 'ready')
+  await expect(viewer).toHaveAttribute('data-drawn', 'geometry:tree', { timeout: 60_000 })
+  await expect.poll(() => setChecked(page)).toEqual({ checked: ['10000'], stops: ['10000'] })
+  expect(param(page, 'result')).toBe('cube-quad-10000/geometry.zarr')
+  expect(asked).toBe(3)
+  // the set shown, chosen again: nothing is asked for again (a request would start at once)
+  await set10000.click()
+  await page.waitForTimeout(500)
+  await expect(viewer).toHaveAttribute('data-state', 'ready')
+  expect(asked).toBe(3)
+})
+
 /** The title of the cube trees page's geometry view, whose tooltip is the store's address. */
 const storeOfTrees = (page: Page) => page.locator('.geometry-view h1')
 
