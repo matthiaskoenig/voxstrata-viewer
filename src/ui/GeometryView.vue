@@ -107,6 +107,7 @@ const view = geometryView(
     trees: treeNames,
     quantities: source.quantities,
     terminals: pointQuantities,
+    points: terminalSet?.tree.length ?? 0,
   },
   () => ({
     colour: props.colour,
@@ -127,6 +128,7 @@ const {
   terminals: terminalShow,
   hull: hullShown,
   trees: treesShown,
+  terminalsNote,
 } = view
 
 // --- the colour scales: a quantity's colormap, range and scale, kept in the session ------------
@@ -777,6 +779,7 @@ const description = computed(() => {
               </option>
             </optgroup>
           </select>
+          <span v-if="terminalsNote" class="terminals-note">{{ terminalsNote }}</span>
         </span>
       </label>
       <div v-if="source.hull" class="control" role="group" :aria-labelledby="hullLabel">
@@ -994,7 +997,8 @@ h1 {
   margin: 0;
 }
 
-.tubes-note {
+.tubes-note,
+.terminals-note {
   color: var(--_fg-soft);
   font-size: var(--_font-size-small);
   white-space: nowrap;

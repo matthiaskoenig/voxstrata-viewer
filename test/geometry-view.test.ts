@@ -10,6 +10,9 @@ import {
   parseTerminals,
   SEGMENT_BUDGET,
   shownCount,
+  startTerminals,
+  TERMINAL_BUDGET,
+  terminalsNote,
   startsLog,
   withoutBar,
   LOG_START_SPAN,
@@ -88,13 +91,37 @@ describe('the parameters of a geometry in the address', () => {
   })
 })
 
+describe('the terminals at the start', () => {
+  test('by tree up to the budget, off above it', () => {
+    expect(TERMINAL_BUDGET).toBe(10_000)
+    expect(startTerminals(10_000)).toEqual({ by: 'tree' })
+    expect(startTerminals(10_001)).toEqual({ by: 'off' })
+    expect(startTerminals(0)).toEqual({ by: 'tree' })
+  })
+
+  test('off above the budget is said while they are off', () => {
+    expect(terminalsNote(10_000, { by: 'off' })).toBe('')
+    expect(terminalsNote(400_004, { by: 'off' })).toBe('off for 400\u202f004 terminals')
+    expect(terminalsNote(400_004, { by: 'tree' })).toBe('')
+  })
+
+  test('none given takes the start; 1 and 0 as given', () => {
+    expect(parseTerminals(undefined, POINTS, { by: 'off' })).toEqual({
+      value: { by: 'off' },
+      note: '',
+    })
+    expect(parseTerminals('1', POINTS, { by: 'off' })).toEqual({ value: { by: 'tree' }, note: '' })
+    expect(parseTerminals('0', POINTS, { by: 'tree' })).toEqual({ value: { by: 'off' }, note: '' })
+  })
+})
+
 /** A geometry's view of `given`, its reports and notes kept. */
-function viewOf(given: Partial<Record<GeometryParam, string>>, segments = 84) {
+function viewOf(given: Partial<Record<GeometryParam, string>>, segments = 84, points = 44) {
   const host = ref(given)
   const reported: [GeometryParam, string][] = []
   const notes: Partial<Record<GeometryParam, string>> = {}
   const view = geometryView(
-    { segments, trees: TREES, quantities: QUANTITIES, terminals: POINTS },
+    { segments, trees: TREES, quantities: QUANTITIES, terminals: POINTS, points },
     () => host.value,
     (name, text) => reported.push([name, text]),
     (name, note) => (notes[name] = note),
@@ -114,6 +141,18 @@ describe('the view state of a geometry', () => {
     expect(view.tubesNote).toBe('')
     expect(reported).toEqual([])
     expect(Object.values(notes).filter(Boolean)).toEqual([])
+  })
+
+  test('above the terminal budget: the terminals start off, unreported; 1 shows them', () => {
+    const many = viewOf({}, 84, 40_004)
+    expect(many.view.terminals.value).toEqual({ by: 'off' })
+    expect(many.reported).toEqual([])
+    expect(many.view.terminalsNote.value).toBe('off for 40\u202f004 terminals')
+    many.view.terminals.value = { by: 'tree' }
+    expect(many.view.terminalsNote.value).toBe('')
+    const asked = viewOf({ terminals: '1' }, 84, 40_004)
+    expect(asked.view.terminals.value).toEqual({ by: 'tree' })
+    expect(asked.view.terminalsNote.value).toBe('')
   })
 
   test('a bad colour: by tree, said, and the address takes what is shown', () => {

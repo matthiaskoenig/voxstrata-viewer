@@ -198,7 +198,7 @@ as dots by tree or by a quantity of theirs, and the hull of the cube, outlined. 
 element
 
 ```html
-<voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" terminals="1" hull="1">
+<voxstrata-viewer result="cube-quad-1000/geometry.zarr" colour="tree" hull="1">
 </voxstrata-viewer>
 ```
 
@@ -209,7 +209,10 @@ which turn within 15 ms a frame on an integrated GPU even for the 800,004 segmen
 set, its tubes offered with a note: they are traced per pixel and cost the GPU 26 ms a frame for
 the 10000 set and over 100 ms for the 100000 set, and as the frames queue the picture lags behind
 the pointer as it turns, by about 0.2 s (231 ms) for the 10000 set and by seconds for the 100000
-set ([The cube trees in the viewer, measured](results/2026-12-cube-trees-viewer.md)).
+set ([The cube trees in the viewer, measured](results/2026-12-cube-trees-viewer.md)). A geometry
+of more than 10,000 terminals (the 10000 and 100000 sets, 40,004 and 400,004) starts with them off,
+said beside their choice, since their dots would cover the trees; `?terminals=1` or the choice
+shows them.
 
 ## Open a voxel result and show vectors
 
@@ -1334,7 +1337,8 @@ The viewer's pages (`showcase/app/`, `showcase/app3d/`, `showcase/vessels/`, `sh
 - `?colour=tree` or `?colour=<quantity>`: what a geometry store's trees are coloured by, `tree`
   (their trees' colours, without it) or a quantity of their edges by its name (`?colour=flows`; by
   its key, `edges/radius`, where names repeat). `?terminals=1`, `0` or `<quantity>`: its terminals
-  by tree (`1`, without it), off (`0`) or by a quantity of theirs (`?terminals=pressure`).
+  by tree (`1`; without it, up to 10,000 terminals), off (`0`; without it, above 10,000) or by a
+  quantity of theirs (`?terminals=pressure`).
   `?hull=1` or `?hull=0`: the hull of its cube, outlined (`1`, without it). `?segments=50000`: its
   segment budget, a positive integer (50000 without it), above which its trees start as lines,
   not as tubes (`?vstyle=tubes` or `?vstyle=lines` shows either). Choosing them in the view

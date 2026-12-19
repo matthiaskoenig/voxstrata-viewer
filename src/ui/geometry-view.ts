@@ -1,12 +1,13 @@
 // The view of a geometry store (a geometry/1 store's vessel trees, GeometryView.vue) in the
 // page's URL: `colour=` what the trees are coloured by (`tree`, or a quantity of their edges by
 // its name, geometry-colour.ts `parseColour`), `terminals=` their terminals (`0` off, `1` by tree,
-// or a quantity of theirs by its name), `hull=` the hull they fill outlined (`1`, the default) or
+// or a quantity of theirs by its name; none: by tree up to `TERMINAL_BUDGET` terminals, off above
+// it), `hull=` the hull they fill outlined (`1`, the default) or
 // not (`0`), `segments=` the segment budget (a positive integer) above which the trees start as
 // lines, and as for a result `vstyle=` how the trees are drawn (`tubes`, `lines`, `off`) and
 // `trees=` those shown (vessels.ts). A value the view does not take is shown as the default, with
 // a note which says so, and the address takes what is shown (view-param.ts `useViewParam`).
-import { computed, type WritableComputedRef } from 'vue'
+import { computed, type ComputedRef, type WritableComputedRef } from 'vue'
 import type { GeometryStyle } from '../gpu3d/geometry-renderer'
 import type { Quantity, Vessels } from '../source/types'
 import { grouped } from './format'
@@ -22,6 +23,13 @@ import { formatTrees, parseTrees } from './vessels'
  * a multiple of 50,000 (docs/results/2026-12-cube-trees-viewer.md).
  */
 export const SEGMENT_BUDGET = 50_000
+
+/**
+ * The terminals up to which they start shown (by tree) where `terminals=` gives none; above it
+ * they start off, since their dots cover the trees (the 10000 and 100000 cube sets, with 40,004
+ * and 400,004 terminals).
+ */
+export const TERMINAL_BUDGET = 10_000
 
 /** The styles the trees are drawn in. */
 export const GEOMETRY_STYLES: readonly GeometryStyle[] = ['tubes', 'lines', 'off']
@@ -47,6 +55,16 @@ export function startStyle(segments: number, budget: number): GeometryStyle {
 /** What the tubes are said of above the budget (empty at or below it). */
 export function tubesNote(segments: number, budget: number): string {
   return segments > budget ? `tubes for ${grouped(segments)} segments may be slow` : ''
+}
+
+/** How `count` terminals start where none is given: by tree up to the budget, else off. */
+export function startTerminals(count: number): TerminalShow {
+  return count > TERMINAL_BUDGET ? { by: 'off' } : { by: 'tree' }
+}
+
+/** What the terminals are said of: off above the budget, while they are off; else empty. */
+export function terminalsNote(count: number, shown: TerminalShow): string {
+  return count > TERMINAL_BUDGET && shown.by === 'off' ? `off for ${grouped(count)} terminals` : ''
 }
 
 /** The style of `vstyle=`: one of the styles; else the start style, said. */
@@ -85,14 +103,16 @@ export function formatColour(colour: Colouring, quantities: readonly Quantity[])
 }
 
 /**
- * The terminals of `terminals=` among the terminal `quantities`: `0` off, `1` (or none) by tree, a
- * quantity by its key or name; else by tree, said.
+ * The terminals of `terminals=` among the terminal `quantities`: none as they start (`start`, by
+ * tree unless given), `0` off, `1` by tree, a quantity by its key or name; else by tree, said.
  */
 export function parseTerminals(
   text: string | undefined,
   quantities: readonly Quantity[],
+  start: TerminalShow = { by: 'tree' },
 ): Parsed<TerminalShow> {
-  if (!text || text === '1') return { value: { by: 'tree' }, note: '' }
+  if (!text) return { value: start, note: '' }
+  if (text === '1') return { value: { by: 'tree' }, note: '' }
   if (text === '0') return { value: { by: 'off' }, note: '' }
   const q = quantityOf(text, quantities)
   if (q) return { value: { by: 'quantity', key: q.key }, note: '' }
@@ -134,15 +154,18 @@ export interface GeometryViewState {
   budget: number
   /** What the tubes are said of: above the budget, that they may be slow; else empty. */
   tubesNote: string
+  /** What the terminals are said of: off above their budget, while they are off; else empty. */
+  terminalsNote: ComputedRef<string>
 }
 
 /**
- * The view of a geometry of `segments` segments of the trees `trees`, the edges' `quantities` and
- * the terminals' (`terminals`), from the host's parameters (`given`), as view-param.ts keeps them:
- * what they give that the view does not take is shown as the default and said (`note`), and the
- * address takes it as shown (`report`); the user's choices are reported as the address holds them.
- * The trees start as lines above the budget where `vstyle=` gives no style; that start is not
- * reported.
+ * The view of a geometry of `segments` segments of the trees `trees`, the edges' `quantities`, the
+ * terminals' (`terminals`) and their number (`points`), from the host's parameters (`given`), as
+ * view-param.ts keeps them: what they give that the view does not take is shown as the default and
+ * said (`note`), and the address takes it as shown (`report`); the user's choices are reported as
+ * the address holds them.
+ * The trees start as lines above the budget where `vstyle=` gives no style, and the terminals off
+ * above theirs where `terminals=` gives none; neither start is reported.
  */
 export function geometryView(
   of: {
@@ -150,6 +173,7 @@ export function geometryView(
     trees: readonly string[]
     quantities: readonly Quantity[]
     terminals: readonly Quantity[]
+    points: number
   },
   given: () => Partial<Record<GeometryParam, string | undefined>>,
   report: (name: GeometryParam, text: string) => void,
@@ -173,16 +197,17 @@ export function geometryView(
     parse: (text) => parseTrees(text, of.trees, 'geometry'),
     format: (names) => formatTrees(names, of.trees),
   })
+  const terminals = bind('terminals', {
+    parse: (text) => parseTerminals(text, of.terminals, startTerminals(of.points)),
+    format: (shown) => formatTerminals(shown, of.terminals),
+  })
   return {
     style: bind('vstyle', styleParam(startStyle(of.segments, budget))),
     colour: bind('colour', {
       parse: (text) => parseColour(text, of.quantities),
       format: (colour) => formatColour(colour, of.quantities),
     }),
-    terminals: bind('terminals', {
-      parse: (text) => parseTerminals(text, of.terminals),
-      format: (shown) => formatTerminals(shown, of.terminals),
-    }),
+    terminals,
     hull: bind('hull', { parse: parseHull, format: (on) => (on ? '1' : '0') }),
     trees: computed({
       get: () => trees.value,
@@ -191,6 +216,7 @@ export function geometryView(
     }),
     budget,
     tubesNote: tubesNote(of.segments, budget),
+    terminalsNote: computed(() => terminalsNote(of.points, terminals.value)),
   }
 }
 
