@@ -5,6 +5,13 @@
 [![release](https://img.shields.io/github/v/release/matthiaskoenig/voxstrata-viewer?include_prereleases&sort=semver&filter=v*&label=release)](https://github.com/matthiaskoenig/voxstrata-viewer/releases)
 [![license](https://img.shields.io/github/license/matthiaskoenig/voxstrata-viewer)](LICENSE)
 
+> **Retired.** [Voxstrata Studio](https://github.com/matthiaskoenig/voxstrata-studio) replaces this
+> viewer: it shows the same results natively and in the browser
+> (<https://matthiaskoenig.github.io/voxstrata-studio/>), and builds and runs studies. This
+> repository is archived; its releases and its site stay readable, and nothing here is developed
+> further. [What replaces each page of the
+> viewer](https://github.com/matthiaskoenig/voxstrata-studio/blob/main/docs/retiring-voxstrata-viewer.md).
+
 The viewer of [voxstrata](https://github.com/matthiaskoenig/voxstrata)'s results in the browser. It
 shows the fields and cell values of a simulation over time with WebGPU: on the mesh of a `result/4`
 store of the finite elements, on the voxels of a `result/5` store of the voxel engine, on the slide
